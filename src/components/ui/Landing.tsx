@@ -219,6 +219,12 @@ function LandingView() {
             <span className="sm:hidden">Explore ↗</span>
             <span className="hidden sm:inline">Explore the globe ↗</span>
           </button>
+          <span className="hidden items-center gap-3 lg:flex">
+            <Divider />
+            <a href="/lightning" className="transition-colors hover:text-accent">
+              Lightning by city
+            </a>
+          </span>
         </Brand>
         <div className="hidden font-mono text-[13px] tracking-[0.1em] text-mute sm:block">
           {d.toISOString().slice(0, 10)} <span className="text-ink">{d.toISOString().slice(11, 19)}</span> UTC

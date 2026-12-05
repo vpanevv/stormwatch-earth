@@ -16,6 +16,10 @@ export function StaticLanding() {
             How this works
           </a>
           <span aria-hidden className="h-3.5 w-px bg-white/30" />
+          <a href="/lightning" className="hover:text-accent">
+            Lightning by city
+          </a>
+          <span aria-hidden className="h-3.5 w-px bg-white/30" />
           <a href={REPO_URL} rel="noopener" className="hover:text-accent">
             Open source ↗
           </a>

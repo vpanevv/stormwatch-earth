@@ -88,7 +88,7 @@ function H2({ children }: { children: React.ReactNode }) {
 
 export default function HowItWorks() {
   return (
-    <div className="min-h-dvh bg-void text-ink">
+    <div className="fixed inset-0 overflow-y-auto bg-void text-ink">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <header className="flex items-center justify-between border-b border-white/10 px-6 py-4 lg:px-12">
         <a href="/" className="font-serif text-[26px] leading-none">
@@ -130,6 +130,11 @@ export default function HowItWorks() {
           its own strike count appears next to the forecast, and the forecast panel flashes when lightning is hitting
           nearby. Next to it is what is normal there: NASA&apos;s 20-year satellite record of lightning, for the same
           100 km and the same month, so a quiet day reads as quiet, and a storm in a usually calm place stands out.
+          That record, month by month, is also on a page of its own for hundreds of cities:{" "}
+          <a href="/lightning" className="text-[#ece8e0] underline decoration-white/30 underline-offset-4 hover:text-accent">
+            lightning by city and country
+          </a>
+          .
         </p>
 
         <H2>Weather radar, clouds and snow on a 3D globe</H2>

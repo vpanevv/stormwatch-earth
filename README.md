@@ -111,6 +111,13 @@ are fetched. Each town's reach grows with its population (2 km for a village, 16
 pin takes the town that reaches it best. Open sea and desert fall back to Photon, with Nominatim asked as well if
 Photon is slow. The logic is Watched's. [`src/lib/places/nearest.ts`](src/lib/places/nearest.ts)
 
+### A lightning page for every big city
+
+[`/lightning`](https://stormwatch.earth/lightning) lists 660 cities in 238 countries, each with a static page of NASA's
+20-year lightning record around it: flashes per km² a year, the month-by-month chart, the thunderstorm season, nearby
+cities, and a link into the live map. The numbers are worked out once from the same climatology maps the app reads, so a
+city's page and the app agree. [`scripts/build-lightning-places.mjs`](scripts/build-lightning-places.mjs)
+
 ### One clock, no re-renders per frame
 
 Playback time lives in a mutable clock that every layer reads in its render loop; React hears about it about 15 times
@@ -153,6 +160,7 @@ npm start                          # serve the build
 npm run icons                      # render the app icon (real globe + strike) and every size of it
 npm run og:globe                   # re-render the planet and strike in the link-preview card
 node scripts/render-wordmark.mjs   # the wordmark images at the top of this page
+node scripts/build-lightning-places.mjs  # the city and country lightning pages' data (src/data/)
 ```
 
 | Variable | |
