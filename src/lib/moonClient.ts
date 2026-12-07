@@ -23,8 +23,5 @@ export function fetchMoon(lat: number, lon: number, utcOffsetSeconds: number): P
   return p;
 }
 
-/** NASA's picture for the place's hemisphere: the Moon is upside down from south of the equator. */
-export const moonImage = (m: MoonInfo | null | undefined, lat: number) => (m?.nasa ? (lat < 0 ? m.nasa.imageSouthUp ?? m.nasa.image : m.nasa.image) : null);
-
 /** "New moon", "Full moon"… from USNO's "New Moon". */
 export const phaseLabel = (p: string) => p.charAt(0) + p.slice(1).toLowerCase();

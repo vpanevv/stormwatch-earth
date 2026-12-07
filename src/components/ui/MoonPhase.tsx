@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 import type { MoonInfo } from "@/types/weather";
-import { litLabel, moonPhase, moonSvg } from "@/lib/moon";
-import { fetchMoon, moonImage, phaseLabel } from "@/lib/moonClient";
+import { compassPoint, litLabel, moonInSky, moonPhase, moonSvg } from "@/lib/moon";
+import { fetchMoon, phaseLabel } from "@/lib/moonClient";
 import { fmtDate, fmtTime } from "@/lib/format";
 
 /** The Moon drawn in the browser (lib/moon.ts): shown until NASA's picture arrives, or if it can't. */
@@ -13,8 +13,10 @@ export function MoonIcon({ lat, size = 20, t, className = "" }: { lat: number; s
   return <span aria-hidden className={`inline-block shrink-0 leading-none ${className}`} style={{ width: size, height: size }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
-function useMoon(lat: number, lon: number, utcOffsetSeconds: number) {
-  const [m, setM] = useState<MoonInfo | null>(null);
+type MoonState = { status: "loading" | "ok" | "failed"; info: MoonInfo | null };
+
+function useMoon(lat: number, lon: number, utcOffsetSeconds: number): MoonState {
+  const [st, setSt] = useState<MoonState>({ status: "loading", info: null });
   const [hour, setHour] = useState(() => Math.floor(Date.now() / 3_600_000));
   useEffect(() => {
     const id = setInterval(() => setHour(Math.floor(Date.now() / 3_600_000)), 60_000);
@@ -22,59 +24,82 @@ function useMoon(lat: number, lon: number, utcOffsetSeconds: number) {
   }, []);
   useEffect(() => {
     let alive = true;
-    setM(null);
-    fetchMoon(lat, lon, utcOffsetSeconds).then((v) => alive && setM(v));
+    // Keep the last answer while the new place loads: NASA's picture and the phase dates are the same everywhere
+    // (only the tilt, worked out here, and the rise and set times, hidden until they arrive, belong to the place).
+    setSt((cur) => ({ status: cur.info ? cur.status : "loading", info: cur.info }));
+    fetchMoon(lat, lon, utcOffsetSeconds).then((v) => alive && setSt({ status: v ? "ok" : "failed", info: v }));
     return () => {
       alive = false;
     };
   }, [lat, lon, utcOffsetSeconds, hour]);
-  return m;
+  return st;
+}
+
+/** Re-renders every minute: the Moon turns and climbs as the night goes on. */
+function useMinute() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
 }
 
 const SIZE = 64;
+/** NASA's frame is the Moon on black; a circle at the frame's edge drops the black corners (the Moon fills 84–96 %). */
+const DISC_MASK = "radial-gradient(circle closest-side, #000 97%, transparent 100%)";
 
 /**
- * Tonight's Moon at the place: NASA's picture of it for this hour (phase, tilt and libration as it really looks,
- * upside down south of the equator), how much is lit, its age and distance, today's moonrise and moonset in local
- * time (US Naval Observatory), and the next new and full moons.
+ * Tonight's Moon at the place: NASA's picture of it for this hour, turned the way it stands in this place's sky
+ * right now (a crescent lies on its back near the equator and is upside down in the far south), how much is lit,
+ * its age and distance, where it is in the sky, today's moonrise and moonset in local time (US Naval Observatory),
+ * and the next new and full moons.
  */
 export function MoonBlock({ lat, lon, utcOffsetSeconds, className = "" }: { lat: number; lon: number; utcOffsetSeconds: number; className?: string }) {
-  const m = useMoon(lat, lon, utcOffsetSeconds);
-  const [imgOk, setImgOk] = useState(true);
-  const now = Date.now();
+  const { status, info: m } = useMoon(lat, lon, utcOffsetSeconds);
+  const now = useMinute();
+  const [imgState, setImgState] = useState<"loading" | "ok" | "failed">("loading");
   const local = moonPhase(now); // name and waxing/waning
   const lit = m?.nasa?.illumination ?? local.illumination;
   const age = m?.nasa?.age ?? local.age;
-  const img = moonImage(m, lat);
-  useEffect(() => setImgOk(true), [img]);
+  const img = m?.nasa?.image ?? null; // celestial north up; turned below
+  useEffect(() => setImgState("loading"), [img]);
+  const sky = m?.nasa ? moonInSky(lat, lon, m.nasa.ra, m.nasa.dec, now) : null;
 
   const next = m?.phases?.[0];
   const nextFull = m?.phases?.find((p) => p.phase === "Full Moon");
   const events = m?.phases
     ? [next, nextFull && nextFull !== next ? nextFull : undefined].filter((e): e is NonNullable<typeof e> => !!e)
-    : [{ phase: local.nextNew < local.nextFull ? "New Moon" : "Full Moon", time: Math.min(local.nextNew, local.nextFull) }];
+    : status === "failed"
+      ? [{ phase: local.nextNew < local.nextFull ? "New Moon" : "Full Moon", time: Math.min(local.nextNew, local.nextFull) }]
+      : [];
   const when = (t: number) => `${fmtDate(t, utcOffsetSeconds)} ${fmtTime(t, utcOffsetSeconds)}`;
-  const t = m?.today;
+  const here = !!m && m.lat === +lat.toFixed(2) && m.lon === +lon.toFixed(2);
+  const t = here ? m?.today : undefined;
   const dist = m?.nasa?.distanceKm;
   const superMoon = dist !== undefined && dist < 361_000 && lit > 0.97;
+  const showDrawn = status === "failed" || (status === "ok" && (!img || imgState === "failed"));
 
   return (
     <div className={`flex items-center gap-3.5 ${className}`}>
       <div className="relative shrink-0" style={{ width: SIZE, height: SIZE }}>
-        {img && imgOk ? (
-          // NASA's frame has the Moon on black; "screen" lets the panel show through the black.
+        {/* the Moon's outline while it loads, so nothing else flashes in its place */}
+        {!showDrawn && imgState !== "ok" && <div className="absolute inset-[3px] animate-pulse rounded-full border border-white/10 bg-white/[0.03]" />}
+        {img && !showDrawn && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            key={img}
             src={img}
-            alt={`The Moon now, ${litLabel(lit)} lit, from NASA's Scientific Visualization Studio`}
+            alt={`The Moon now, ${litLabel(lit)} lit, as it stands in the sky here; picture: NASA's Scientific Visualization Studio`}
             width={SIZE}
             height={SIZE}
-            onError={() => setImgOk(false)}
-            className="h-full w-full scale-[1.12] mix-blend-screen"
+            onLoad={() => setImgState("ok")}
+            onError={() => setImgState("failed")}
+            className={`h-full w-full transition-[opacity,transform] duration-500 ${imgState === "ok" ? "opacity-100" : "opacity-0"}`}
+            style={{ transform: `rotate(${sky ? sky.parallactic : 0}deg)`, WebkitMaskImage: DISC_MASK, maskImage: DISC_MASK }}
           />
-        ) : (
-          <MoonIcon lat={lat} size={SIZE - 10} t={now} className="m-[5px]" />
         )}
+        {showDrawn && <MoonIcon lat={lat} size={SIZE - 10} t={now} className="m-[5px]" />}
       </div>
       <div className="min-w-0 font-mono text-[11px] leading-[1.55] tracking-[0.04em] text-ink/75">
         <div className="text-[12px] text-ink">
@@ -84,6 +109,11 @@ export function MoonBlock({ lat, lon, utcOffsetSeconds, className = "" }: { lat:
         <div className="tabular-nums">
           {age.toFixed(1)} days old{dist !== undefined && ` · ${Math.round(dist).toLocaleString("en-US")} km away`}
         </div>
+        {sky && (
+          <div className="tabular-nums">
+            {sky.altitude > 0 ? `In the sky now · ${Math.round(sky.altitude)}° up in the ${compassPoint(sky.azimuth)}` : "Below the horizon now"}
+          </div>
+        )}
         {t && (
           <div className="tabular-nums">
             Today: {t.rise ? `moonrise ${t.rise}` : "no moonrise"} · {t.set ? `set ${t.set}` : "no moonset"}

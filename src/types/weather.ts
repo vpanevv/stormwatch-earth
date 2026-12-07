@@ -188,7 +188,10 @@ export type MoonInfo = {
     /** Apparent diameter in arcseconds (~1,760 to ~2,010). */
     diameterArcsec: number;
     posAngle: number;
-    /** Same-origin URLs of NASA's 730 px rendering, north up and south up. */
+    /** Where the Moon is on the sky at that hour (J2000, geocentric): right ascension in hours, declination in degrees. */
+    ra: number;
+    dec: number;
+    /** Same-origin URLs of NASA's 730 px rendering, celestial north up (and south up). */
     image: string | null;
     imageSouthUp: string | null;
   };

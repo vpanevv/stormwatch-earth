@@ -5,8 +5,8 @@ import { codeGlyph, describeCode } from "@/lib/weatherCodes";
 import { compass, formatLat, formatLon } from "@/lib/geo";
 import { fmtDate, fmtDay, fmtTime } from "@/lib/format";
 import { nextSunEvent } from "@/lib/sun";
-import { litLabel, moonPhase, moonSvg } from "@/lib/moon";
-import { fetchMoon, moonImage, phaseLabel } from "@/lib/moonClient";
+import { litLabel, moonInSky, moonPhase, moonSvg } from "@/lib/moon";
+import { fetchMoon, phaseLabel } from "@/lib/moonClient";
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
@@ -206,7 +206,8 @@ export async function renderShareCard(place: Place, w: WeatherBundle, orbit: Orb
     const info = await fetchMoon(place.lat, place.lon, w.utcOffsetSeconds);
     const local = moonPhase();
     const lit = info?.nasa?.illumination ?? local.illumination;
-    const nasaImg = moonImage(info, place.lat);
+    const nasaImg = info?.nasa?.image ?? null; // celestial north up, turned to this place's sky below
+    const tilt = info?.nasa ? moonInSky(place.lat, place.lon, info.nasa.ra, info.nasa.dec).parallactic : 0;
     const icon =
       (nasaImg && (await loadImage(nasaImg).catch(() => null))) ||
       (await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(moonSvg(local, { size: 128, south: place.lat < 0, id: "card" }))}`).catch(() => null));
@@ -229,10 +230,17 @@ export async function renderShareCard(place: Place, w: WeatherBundle, orbit: Orb
     ctx.fillRect(x0, y0, wdt, H);
     if (icon) {
       ctx.save();
-      // NASA's frame has the Moon on black with a margin: crop a little and let the black melt into the chip.
-      ctx.globalCompositeOperation = "screen";
-      const crop = nasaImg && icon.naturalWidth > 200 ? icon.naturalWidth * 0.06 : 0;
-      ctx.drawImage(icon, crop, crop, icon.naturalWidth - 2 * crop, icon.naturalHeight - 2 * crop, x0 + 8, y0 + (H - M) / 2, M, M);
+      const mx = x0 + 8 + M / 2, my = y0 + H / 2;
+      if (nasaImg && icon.naturalWidth > 200) {
+        // NASA's frame: the Moon on black, filling 84–96 % of it. Clip to the frame's circle (no black corners) and
+        // turn it the way it stands in this place's sky now.
+        ctx.beginPath();
+        ctx.arc(mx, my, M / 2, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.translate(mx, my);
+        ctx.rotate((tilt * Math.PI) / 180);
+        ctx.drawImage(icon, -M / 2, -M / 2, M, M);
+      } else ctx.drawImage(icon, mx - M / 2, my - M / 2, M, M);
       ctx.restore();
     }
     ctx.fillStyle = BONE;

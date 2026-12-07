@@ -152,3 +152,24 @@ export function litLabel(k: number) {
 export function nextMoonEvent(p: MoonPhase): { kind: "Full moon" | "New moon"; time: number } {
   return p.nextFull < p.nextNew ? { kind: "Full moon", time: p.nextFull } : { kind: "New moon", time: p.nextNew };
 }
+
+/**
+ * Where the Moon stands in a place's sky, and how it is turned there. NASA's picture has the sky's north up; an
+ * observer sees it with their zenith up, turned by the parallactic angle (Meeus 14.1): a crescent lies on its back
+ * near the equator, leans at mid-latitudes and is upside down in the far south, and the angle changes through the
+ * night. Geocentric J2000 position from NASA's frame for the hour; good to about a degree, plenty for a picture.
+ */
+export function moonInSky(lat: number, lon: number, raHours: number, decDeg: number, t = Date.now()) {
+  const jd = t / 86_400_000 + 2440587.5;
+  const gmst = (280.46061837 + 360.98564736629 * (jd - 2451545)) % 360;
+  const H = (gmst + lon - raHours * 15) * DEG; // hour angle, west positive
+  const phi = lat * DEG, dec = decDeg * DEG;
+  const q = Math.atan2(Math.sin(H), Math.tan(phi) * Math.cos(dec) - Math.sin(dec) * Math.cos(H)) / DEG;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)) / DEG;
+  // Azimuth from north, clockwise.
+  const az = (Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi)) / DEG + 180 + 360) % 360;
+  return { parallactic: q, altitude: alt, azimuth: az };
+}
+
+const POINTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+export const compassPoint = (az: number) => POINTS[Math.round(az / 45) % 8];

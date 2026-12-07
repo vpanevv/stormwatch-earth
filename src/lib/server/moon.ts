@@ -21,6 +21,8 @@ type DialAMoon = {
   diameter: number;
   distance: number;
   posangle: number;
+  j2000_ra: number;
+  j2000_dec: number;
 };
 type UsnoOneDay = {
   properties: { data: { curphase?: string; moondata?: { phen: string; time: string }[] } };
@@ -72,6 +74,8 @@ export async function moonInfo(lat: number, lon: number, utcOffsetSeconds: numbe
       distanceKm: v.distance,
       diameterArcsec: v.diameter,
       posAngle: v.posangle,
+      ra: v.j2000_ra,
+      dec: v.j2000_dec,
       image: imageUrl(v.image?.url),
       imageSouthUp: imageUrl(v.su_image?.url),
     };
