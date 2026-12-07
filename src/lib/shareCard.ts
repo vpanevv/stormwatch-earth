@@ -5,6 +5,8 @@ import { codeGlyph, describeCode } from "@/lib/weatherCodes";
 import { compass, formatLat, formatLon } from "@/lib/geo";
 import { fmtDate, fmtDay, fmtTime } from "@/lib/format";
 import { nextSunEvent } from "@/lib/sun";
+import { litLabel, moonPhase, moonSvg } from "@/lib/moon";
+import { fetchMoon, moonImage, phaseLabel } from "@/lib/moonClient";
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
@@ -198,6 +200,51 @@ export async function renderShareCard(place: Place, w: WeatherBundle, orbit: Orb
     ctx.fillText("50 km", bx + bar + 10, 41);
     chip(orbit.credit.toUpperCase(), 24, S - 28);
   }
+  // Tonight's moon, bottom right of the picture: NASA's picture of it for this hour (as seen from the place's
+  // hemisphere), how much is lit, and the next new or full moon (USNO). Drawn in the browser if those can't be had.
+  {
+    const info = await fetchMoon(place.lat, place.lon, w.utcOffsetSeconds);
+    const local = moonPhase();
+    const lit = info?.nasa?.illumination ?? local.illumination;
+    const nasaImg = moonImage(info, place.lat);
+    const icon =
+      (nasaImg && (await loadImage(nasaImg).catch(() => null))) ||
+      (await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(moonSvg(local, { size: 128, south: place.lat < 0, id: "card" }))}`).catch(() => null));
+    const ev = info?.phases?.find((p) => p.phase === "New Moon" || p.phase === "Full Moon");
+    const line1 = `${local.name.toUpperCase()} · ${litLabel(lit)}`;
+    const line2 = ev ? `${phaseLabel(ev.phase).toUpperCase()} ${fmtDate(ev.time, w.utcOffsetSeconds).toUpperCase()}` : `${local.age.toFixed(1)} DAYS OLD`;
+    const spacing = (v: string) => ((ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = v);
+    ctx.font = `400 12px ${mono}`;
+    spacing("1.6px");
+    const w1 = ctx.measureText(line1).width;
+    ctx.font = `400 11px ${mono}`;
+    spacing("1.4px");
+    const w2 = ctx.measureText(line2).width;
+    const M = 44; // moon size
+    const iw = icon ? M + 12 : 0;
+    const H = 58;
+    const wdt = 8 + iw + Math.max(w1, w2) + 12;
+    const x0 = S - 24 - wdt, y0 = S - 18 - H;
+    ctx.fillStyle = "rgba(7,9,12,0.82)";
+    ctx.fillRect(x0, y0, wdt, H);
+    if (icon) {
+      ctx.save();
+      // NASA's frame has the Moon on black with a margin: crop a little and let the black melt into the chip.
+      ctx.globalCompositeOperation = "screen";
+      const crop = nasaImg && icon.naturalWidth > 200 ? icon.naturalWidth * 0.06 : 0;
+      ctx.drawImage(icon, crop, crop, icon.naturalWidth - 2 * crop, icon.naturalHeight - 2 * crop, x0 + 8, y0 + (H - M) / 2, M, M);
+      ctx.restore();
+    }
+    ctx.fillStyle = BONE;
+    ctx.font = `400 12px ${mono}`;
+    spacing("1.6px");
+    ctx.fillText(line1, x0 + 8 + iw, y0 + 25);
+    ctx.fillStyle = MUTE;
+    ctx.font = `400 11px ${mono}`;
+    spacing("1.4px");
+    ctx.fillText(line2, x0 + 8 + iw, y0 + 43);
+    spacing("0px");
+  }
   ctx.strokeStyle = LINE;
   ctx.lineWidth = 1;
   ctx.strokeRect(0.5, 0.5, S - 1, S - 1);
@@ -357,7 +404,8 @@ export function shareLink(place: Place) {
   return u.toString();
 }
 
-export function shareText(place: Place, w: WeatherBundle) {
+/** The post text. `moonLit` is NASA's lit fraction when the share card has it. */
+export function shareText(place: Place, w: WeatherBundle, moonLit?: number) {
   const ev = nextSunEvent(w.daily, w.current.isDay);
   const sun =
     ev && (ev.kind === "sunrise" || ev.kind === "sunset")
@@ -367,7 +415,9 @@ export function shareText(place: Place, w: WeatherBundle) {
         : ev?.kind === "polar-day"
           ? " Midnight sun."
           : "";
-  return `${Math.round(w.current.temperature)}° and ${describeCode(w.current.weatherCode).toLowerCase()} in ${place.name} right now. ${outlook(w)}.${sun}`;
+  const moon = moonPhase();
+  const moonLine = ` ${/moon$/.test(moon.name) ? moon.name : `${moon.name} moon`}, ${litLabel(moonLit ?? moon.illumination)} lit.`;
+  return `${Math.round(w.current.temperature)}° and ${describeCode(w.current.weatherCode).toLowerCase()} in ${place.name} right now. ${outlook(w)}.${sun}${moonLine}`;
 }
 
 export function cardFileName(place: Place) {

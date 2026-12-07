@@ -31,6 +31,7 @@ const SOURCES: [string, string, string][] = [
   ["Current weather, 48-hour and 7-day forecast, sunrise and sunset", "Open-Meteo", "Live"],
   ["Weather radar (rain and snow), last ~2 hours", "RainViewer", "Live"],
   ["Satellite view of a place, HD ground around it", "NASA GIBS (VIIRS, Blue Marble)", "Live"],
+  ["The Moon: NASA's picture of it this hour, its phase, age and distance; moonrise, moonset and the next full and new moons", "NASA Scientific Visualization Studio (Dial-A-Moon), US Naval Observatory", "Live"],
   ["Place search and names", "Open-Meteo geocoder, Photon, OpenStreetMap Nominatim, GeoNames", "Live"],
   ["Global cloud, temperature and wind fields; snow cover away from radar", "A climate model in the app", "Modelled"],
   ["Lightning strikes worldwide (the home page's estimate)", "NASA's LIS/OTD satellite lightning record: ~44 flashes a second, by season and time of day", "Estimated"],

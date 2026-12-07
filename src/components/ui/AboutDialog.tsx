@@ -172,6 +172,7 @@ function AboutView({ onClose }: { onClose: () => void }) {
                   ["Radar precipitation, last ~2 hours", "RainViewer", "live"],
                   ["Satellite view on the share card, HD ground near your place", "NASA GIBS (VIIRS, Blue Marble)", "live"],
                   ["Place search and names", "Open-Meteo geocoder, OpenStreetMap Nominatim", "live"],
+                  ["The Moon: its picture, phase, age, distance, rise and set, next full and new moons", "NASA Scientific Visualization Studio (Dial-A-Moon), US Naval Observatory", "live"],
                   ["Local map", "OpenStreetMap", "live"],
                   ["Global clouds, temperature and wind fields", "A climate model (OpenWeather tiles with a key)", "model"],
                   ["Snow cover and snowfall away from radar", "The same climate model", "model"],
@@ -240,6 +241,7 @@ function AboutView({ onClose }: { onClose: () => void }) {
                   </a>
                 </li>
                 <li>Imagery: NASA GIBS / EOSDIS. Radar: RainViewer. Weather: Open-Meteo.</li>
+                <li>Moon: NASA Scientific Visualization Studio (Dial-A-Moon), US Naval Observatory.</li>
                 <li>Map data © OpenStreetMap contributors. Geocoding: Nominatim, Photon, Open-Meteo.</li>
                 <li>Town names for dropped pins: GeoNames, CC BY 4.0 (tiled by Watched, MIT).</li>
                 <li>Type: Instrument Sans and Instrument Serif (SIL OFL), Geist.</li>

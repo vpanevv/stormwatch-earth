@@ -167,3 +167,35 @@ export type SatelliteLightning =
       fetchedAt: number;
     }
   | { available: false; reason: string };
+
+/** A new, quarter or full moon (US Naval Observatory). */
+export type MoonPhaseEvent = { phase: "New Moon" | "First Quarter" | "Full Moon" | "Last Quarter"; time: number };
+
+/** The Moon for a place (GET /api/moon): NASA's picture and numbers for this hour, USNO's times for the place. */
+export type MoonInfo = {
+  lat: number;
+  lon: number;
+  /** The place's local date the rise and set times are for (YYYY-MM-DD). */
+  localDate: string;
+  nasa?: {
+    /** The hour NASA's frame shows (ms, UTC). */
+    time: number;
+    /** Lit fraction, 0…1. */
+    illumination: number;
+    /** Days since new moon. */
+    age: number;
+    distanceKm: number;
+    /** Apparent diameter in arcseconds (~1,760 to ~2,010). */
+    diameterArcsec: number;
+    posAngle: number;
+    /** Same-origin URLs of NASA's 730 px rendering, north up and south up. */
+    image: string | null;
+    imageSouthUp: string | null;
+  };
+  /** Local times (HH:MM) on localDate; null when the Moon doesn't rise or set that day. */
+  today?: { rise: string | null; set: string | null; transit: string | null; phase: string | null };
+  /** The next new, quarter and full moons. */
+  phases?: MoonPhaseEvent[];
+  sources: string[];
+  fetchedAt: number;
+};

@@ -6,6 +6,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { AppIcon } from "./LiveLightning";
 import { cardFileName, loadOrbitImage, renderShareCard, shareLink, shareText } from "@/lib/shareCard";
 import { IconClose } from "./icons";
+import { fetchMoon } from "@/lib/moonClient";
 
 type Status = { kind: "idle" | "ok" | "err"; text: string };
 
@@ -59,9 +60,20 @@ export function ShareDialog() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open, setOpen]);
 
+  // NASA's lit fraction for the post text (the card fetches the same, cached).
+  const [moonLit, setMoonLit] = useState<number | undefined>();
+  useEffect(() => {
+    if (!open || !place || !weather) return;
+    let alive = true;
+    fetchMoon(place.lat, place.lon, weather.utcOffsetSeconds).then((m) => alive && setMoonLit(m?.nasa?.illumination));
+    return () => {
+      alive = false;
+    };
+  }, [open, place, weather]);
+
   if (!place) return null;
   const link = shareLink(place);
-  const text = weather ? shareText(place, weather) : "";
+  const text = weather ? shareText(place, weather, moonLit) : "";
   const blob = () =>
     new Promise<Blob>((resolve, reject) => canvas?.toBlob((b) => (b ? resolve(b) : reject(new Error("no blob"))), "image/png"));
   const flash = (s: Status) => {

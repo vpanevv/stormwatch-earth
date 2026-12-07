@@ -13,6 +13,7 @@ import { precipRGB } from "@/lib/radar/decode";
 import { IconArrow } from "../icons";
 import { Metric, SectionHeader, Skeleton, SourceBadge } from "../primitives";
 import { SunEventLine } from "../SunEvent";
+import { MoonBlock } from "../MoonPhase";
 
 const LocalRadarMap = dynamic(() => import("./LocalRadarMap"), {
   ssr: false,
@@ -91,6 +92,7 @@ export function Summary({ place: sel }: { place: Place }) {
           </div>
 
           <SunEventLine w={w} className="mt-3" />
+          <MoonBlock lat={sel.lat} lon={sel.lon} utcOffsetSeconds={w.utcOffsetSeconds} className="mt-3" />
 
           <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3">
             <Metric label="Cloud cover" value={Math.round(w.current.cloudCover)} unit="%" bar={w.current.cloudCover} />
