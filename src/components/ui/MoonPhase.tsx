@@ -58,12 +58,15 @@ const DISC_MASK = "radial-gradient(circle closest-side, #000 97%, transparent 10
 export function MoonBlock({ lat, lon, utcOffsetSeconds, className = "" }: { lat: number; lon: number; utcOffsetSeconds: number; className?: string }) {
   const { status, info: m } = useMoon(lat, lon, utcOffsetSeconds);
   const now = useMinute();
-  const [imgState, setImgState] = useState<"loading" | "ok" | "failed">("loading");
+  // Which picture has loaded or failed, by its address: no reset step that could race a picture already in the
+  // browser's cache (its load event can come before an effect runs, and the reset would then hide it for good).
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const local = moonPhase(now); // name and waxing/waning
   const lit = m?.nasa?.illumination ?? local.illumination;
   const age = m?.nasa?.age ?? local.age;
   const img = m?.nasa?.image ?? null; // celestial north up; turned below
-  useEffect(() => setImgState("loading"), [img]);
+  const imgState = !img ? "loading" : loaded === img ? "ok" : failed === img ? "failed" : "loading";
   const sky = m?.nasa ? moonInSky(lat, lon, m.nasa.ra, m.nasa.dec, now) : null;
 
   const next = m?.phases?.[0];
@@ -93,10 +96,23 @@ export function MoonBlock({ lat, lon, utcOffsetSeconds, className = "" }: { lat:
             alt={`The Moon now, ${litLabel(lit)} lit, as it stands in the sky here; picture: NASA's Scientific Visualization Studio`}
             width={SIZE}
             height={SIZE}
-            onLoad={() => setImgState("ok")}
-            onError={() => setImgState("failed")}
+            ref={(el) => {
+              // Already decoded from the cache before React saw its load event.
+              if (el?.complete && el.naturalWidth > 0 && loaded !== img) setLoaded(img);
+            }}
+            onLoad={() => setLoaded(img)}
+            onError={() => setFailed(img)}
             className={`h-full w-full transition-[opacity,transform] duration-500 ${imgState === "ok" ? "opacity-100" : "opacity-0"}`}
             style={{ transform: `rotate(${sky ? sky.parallactic : 0}deg)`, WebkitMaskImage: DISC_MASK, maskImage: DISC_MASK }}
+          />
+        )}
+        {/* The Moon's edge at its true size in NASA's frame (it fills 96 % of it at 356,750 km, less when farther):
+            near new moon the real picture is almost black, and this shows where the Moon is. */}
+        {!showDrawn && imgState === "ok" && dist !== undefined && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/[0.14]"
+            style={{ width: SIZE * Math.min(1, (0.9616 * 356_750) / dist), height: SIZE * Math.min(1, (0.9616 * 356_750) / dist) }}
           />
         )}
         {showDrawn && <MoonIcon lat={lat} size={SIZE - 10} t={now} className="m-[5px]" />}
@@ -112,6 +128,8 @@ export function MoonBlock({ lat, lon, utcOffsetSeconds, className = "" }: { lat:
         {sky && (
           <div className="tabular-nums">
             {sky.altitude > 0 ? `In the sky now · ${Math.round(sky.altitude)}° up in the ${compassPoint(sky.azimuth)}` : "Below the horizon now"}
+            {/* within about a day and a half of new moon it rises and sets with the Sun, lost in its glare */}
+            {lit < 0.02 && " · too near the Sun to see"}
           </div>
         )}
         {t && (
