@@ -1,10 +1,11 @@
 {
   "size": 1000,
-  "head": 160,
+  "crop": 462,
+  "top": 168,
   "radius": 420,
   "view": {
-    "lat": 30,
-    "lon": 22
+    "lat": 8,
+    "lon": 16
   },
   "sun": {
     "lat": -21,

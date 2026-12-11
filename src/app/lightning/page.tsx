@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { breadcrumbLd, Faq, faqLd, H2, JsonLd, linkCls, SeoPage } from "@/components/seo/SeoPage";
 import { COUNTRIES, countryHref, fmt, MONTHS, PLACES, season, WORLD_PER_KM2_YEAR } from "@/lib/lightningPlaces";
-import { SITE_URL } from "@/lib/site";
+import { OG_IMAGE, SITE_URL, TWITTER_IMAGE } from "@/lib/site";
 
 /**
  * The lightning hub: where lightning strikes most, and every country and city with its own lightning page. It is the
@@ -21,9 +21,9 @@ export const metadata: Metadata = {
     url: "/lightning",
     title: TITLE,
     description: DESCRIPTION,
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "StormWatch: the real Earth with a lightning strike" }],
+    images: [OG_IMAGE],
   },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/twitter-image"] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [TWITTER_IMAGE] },
 };
 
 const TOP = PLACES.slice(0, 25);

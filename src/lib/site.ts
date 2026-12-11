@@ -15,6 +15,20 @@ export const DESCRIPTION =
   "Watch live lightning strikes, weather radar, clouds and snow on a real-time 3D Earth. Free 48-hour and 7-day forecast for any city. No sign-up.";
 export const TAGLINE = "Every storm, watched live from orbit.";
 
+/**
+ * The link-preview card (src/app/opengraph-image.tsx) for pages that set their own Open Graph image. Facebook and
+ * LinkedIn cache a preview by its image URL, so bump `v` whenever the card changes. (The home page's own tags get a
+ * content hash from Next and need nothing.)
+ */
+const CARD_VERSION = 2;
+export const OG_IMAGE = {
+  url: `/opengraph-image?v=${CARD_VERSION}`,
+  width: 1200,
+  height: 630,
+  alt: "StormWatch: Every storm and weather, watched live from orbit",
+};
+export const TWITTER_IMAGE = `/twitter-image?v=${CARD_VERSION}`;
+
 export const KEYWORDS = [
   "live lightning map",
   "lightning tracker",

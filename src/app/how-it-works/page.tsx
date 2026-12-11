@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { REPO_URL, SITE_NAME, SITE_URL } from "@/lib/site";
+import { OG_IMAGE, REPO_URL, SITE_NAME, SITE_URL, TWITTER_IMAGE } from "@/lib/site";
 
 /**
  * A plain, server-rendered page explaining StormWatch: what it shows, where every number comes from, its limits and
@@ -20,9 +20,9 @@ export const metadata: Metadata = {
     url: "/how-it-works",
     title: `${TITLE} | ${SITE_NAME}`,
     description: DESCRIPTION,
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "StormWatch: the real Earth with a lightning strike" }],
+    images: [OG_IMAGE],
   },
-  twitter: { card: "summary_large_image", title: `${TITLE} | ${SITE_NAME}`, description: DESCRIPTION, images: ["/twitter-image"] },
+  twitter: { card: "summary_large_image", title: `${TITLE} | ${SITE_NAME}`, description: DESCRIPTION, images: [TWITTER_IMAGE] },
 };
 
 const SOURCES: [string, string, string][] = [

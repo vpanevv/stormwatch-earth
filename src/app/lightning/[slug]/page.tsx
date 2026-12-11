@@ -22,7 +22,7 @@ import {
   timesWorld,
   WORLD_PER_KM2_YEAR,
 } from "@/lib/lightningPlaces";
-import { SHORT_NAME, SITE_NAME, SITE_URL } from "@/lib/site";
+import { OG_IMAGE, SHORT_NAME, SITE_NAME, SITE_URL, TWITTER_IMAGE } from "@/lib/site";
 
 /**
  * One city's lightning page: NASA's 20-year satellite record of lightning around it (how much, which months), with a
@@ -72,9 +72,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url,
       title: `${title} | ${SITE_NAME}`,
       description,
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "StormWatch: the real Earth with a lightning strike" }],
+      images: [OG_IMAGE],
     },
-    twitter: { card: "summary_large_image", title: `${title} | ${SITE_NAME}`, description, images: ["/twitter-image"] },
+    twitter: { card: "summary_large_image", title: `${title} | ${SITE_NAME}`, description, images: [TWITTER_IMAGE] },
   };
 }
 

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { MonthlyChart } from "@/components/seo/MonthlyChart";
 import { breadcrumbLd, Faq, faqLd, H2, JsonLd, linkCls, SeoPage, Stat } from "@/components/seo/SeoPage";
 import { COUNTRY_PAGES, countryBySlug, fmt, level, MONTHS, peakMonth, perKm2Month, regionLabel, season, type LightningPlace } from "@/lib/lightningPlaces";
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { OG_IMAGE, SITE_NAME, SITE_URL, TWITTER_IMAGE } from "@/lib/site";
 
 /** A country's lightning page: its cities with a page, stormiest first, and the months its thunderstorms come. */
 
@@ -44,9 +44,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url,
       title: `${title} | ${SITE_NAME}`,
       description,
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "StormWatch: the real Earth with a lightning strike" }],
+      images: [OG_IMAGE],
     },
-    twitter: { card: "summary_large_image", title: `${title} | ${SITE_NAME}`, description, images: ["/twitter-image"] },
+    twitter: { card: "summary_large_image", title: `${title} | ${SITE_NAME}`, description, images: [TWITTER_IMAGE] },
   };
 }
 
