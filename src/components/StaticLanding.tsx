@@ -1,4 +1,5 @@
 import { FEATURES, REPO_URL } from "@/lib/site";
+import { InstagramFollow } from "./ui/InstagramFollow";
 
 /**
  * The landing as plain server-rendered HTML: what the page shows while the 3D app loads (and what a crawler reads
@@ -24,6 +25,7 @@ export function StaticLanding() {
             Open source ↗
           </a>
         </nav>
+        <InstagramFollow className="mt-2.5 sm:mt-3" />
       </div>
       <main className="max-w-[780px] px-6 pb-16 pt-[8vh] lg:px-12">
         <h1 className="font-display text-[clamp(40px,8vw,104px)] font-semibold leading-[0.92] tracking-[-0.01em] text-[#ece8e0] [font-stretch:78%]">

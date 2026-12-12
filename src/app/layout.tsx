@@ -7,7 +7,7 @@ import "@fontsource-variable/instrument-sans/wdth.css";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "./globals.css";
-import { AUTHOR, DESCRIPTION, FEATURES, KEYWORDS, REPO_URL, SHORT_NAME, SITE_NAME, SITE_URL, TITLE } from "@/lib/site";
+import { AUTHOR, DESCRIPTION, FEATURES, INSTAGRAM_URL, KEYWORDS, REPO_URL, SHORT_NAME, SITE_NAME, SITE_URL, TITLE } from "@/lib/site";
 
 export const metadata: Metadata = {
   // Absolute base for canonical URLs and link previews (og:image must be a full URL for Facebook and LinkedIn).
@@ -79,7 +79,7 @@ const jsonLd = {
       image: `${SITE_URL}/opengraph-image`,
       screenshot: `${SITE_URL}/opengraph-image`,
       author: { "@id": `${SITE_URL}/#author` },
-      sameAs: [REPO_URL],
+      sameAs: [REPO_URL, INSTAGRAM_URL],
     },
     { "@type": "Person", "@id": `${SITE_URL}/#author`, name: AUTHOR.name, url: AUTHOR.url },
   ],

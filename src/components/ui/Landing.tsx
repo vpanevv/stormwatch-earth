@@ -11,6 +11,7 @@ import { subsolarPoint } from "@/lib/sun";
 import { IconCrosshair, IconSearch } from "./icons";
 import { KIND_LABEL } from "./SearchPanel";
 import { Brand, Divider } from "./Brand";
+import { InstagramFollow } from "./InstagramFollow";
 import { LightningHero } from "./LiveLightning";
 import { useLightningHotspot, useSatelliteLightning } from "@/hooks/useDataFeeds";
 
@@ -213,19 +214,22 @@ function LandingView() {
 
       {/* top bar */}
       <header ref={headerRef} className="pointer-events-auto absolute inset-x-6 top-5 flex items-start justify-between lg:inset-x-12 lg:top-7">
-        <Brand>
-          <Divider />
-          <button onClick={enter} disabled={!globeReady} className="uppercase transition-colors hover:text-accent disabled:opacity-40">
-            <span className="sm:hidden">Explore ↗</span>
-            <span className="hidden sm:inline">Explore the globe ↗</span>
-          </button>
-          <span className="hidden items-center gap-3 lg:flex">
+        <div>
+          <Brand>
             <Divider />
-            <a href="/lightning" className="transition-colors hover:text-accent">
-              Lightning by city
-            </a>
-          </span>
-        </Brand>
+            <button onClick={enter} disabled={!globeReady} className="uppercase transition-colors hover:text-accent disabled:opacity-40">
+              <span className="sm:hidden">Explore ↗</span>
+              <span className="hidden sm:inline">Explore the globe ↗</span>
+            </button>
+            <span className="hidden items-center gap-3 lg:flex">
+              <Divider />
+              <a href="/lightning" className="transition-colors hover:text-accent">
+                Lightning by city
+              </a>
+            </span>
+          </Brand>
+          <InstagramFollow className="mt-2.5 sm:mt-3" />
+        </div>
         <div className="hidden font-mono text-[13px] tracking-[0.1em] text-mute sm:block">
           {d.toISOString().slice(0, 10)} <span className="text-ink">{d.toISOString().slice(11, 19)}</span> UTC
         </div>
@@ -236,14 +240,15 @@ function LandingView() {
         <LightningHero hot={hot} sat={sat} now={now} onWatch={() => storm && go(storm.place)} onWatchSat={watchSat} />
       </div>
 
-      {/* hero column */}
-      <section ref={heroRef} className="pointer-events-auto absolute inset-x-6 bottom-6 lg:bottom-auto lg:left-12 lg:right-auto lg:top-[13vh] lg:w-[min(780px,52vw)]">
-        <div className="hidden items-center gap-4 font-mono text-[12px] tracking-[0.16em] text-mute sm:flex">
+      {/* hero column: below the header (which holds the Instagram line); on short desktop screens the date kicker
+          gives way so the whole column still fits */}
+      <section ref={heroRef} className="pointer-events-auto absolute inset-x-6 bottom-6 lg:bottom-auto lg:left-12 lg:right-auto lg:top-[max(13vh,152px)] lg:w-[min(780px,52vw)]">
+        <div className="hidden items-center gap-4 font-mono text-[12px] tracking-[0.16em] text-mute sm:flex [@media(min-width:1024px)_and_(max-height:800px)]:hidden">
           <span className="h-px w-8 bg-white/25" />
           <span className="whitespace-pre">{kicker}</span>
         </div>
 
-        <h1 className="font-display text-[clamp(34px,min(8.4vw,11.5vh),120px)] sm:mt-6 font-semibold leading-[0.9] tracking-[-0.01em] text-[#ece8e0] [font-stretch:78%] lg:mt-[3.4vh]">
+        <h1 className="font-display text-[clamp(34px,min(8.4vw,11.5vh),120px)] sm:mt-6 font-semibold leading-[0.9] tracking-[-0.01em] text-[#ece8e0] [font-stretch:78%] lg:mt-[3.4vh] [@media(min-width:1024px)_and_(max-height:800px)]:mt-0">
           {lines.map((line, i) => (
             <span key={i} className="block overflow-hidden pb-[0.06em]">
               <motion.span

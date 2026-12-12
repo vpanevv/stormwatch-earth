@@ -6,6 +6,8 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || process.env.URL || 
 export const SITE_NAME = "StormWatch Earth";
 export const SHORT_NAME = "StormWatch";
 export const REPO_URL = "https://github.com/vpanevv/stormwatch-earth";
+export const INSTAGRAM_URL = "https://www.instagram.com/stormwatch.earth/";
+export const INSTAGRAM_HANDLE = "@stormwatch.earth";
 export const AUTHOR = { name: "vpanevv", url: "https://github.com/vpanevv" };
 
 /** ≤ 60 characters: what people search for, then the brand. */
