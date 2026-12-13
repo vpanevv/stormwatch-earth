@@ -8,6 +8,9 @@ export const SHORT_NAME = "StormWatch";
 export const REPO_URL = "https://github.com/vpanevv/stormwatch-earth";
 export const INSTAGRAM_URL = "https://www.instagram.com/stormwatch.earth/";
 export const INSTAGRAM_HANDLE = "@stormwatch.earth";
+/** The maker, credited on the landing ("Built by …"), and the Buy Me a Coffee page that keeps StormWatch free. */
+export const MAKER = { handle: "@vladi_panev", url: "https://www.instagram.com/vladi_panev/" };
+export const SUPPORT_URL = "https://buymeacoffee.com/vpanev";
 export const AUTHOR = { name: "vpanevv", url: "https://github.com/vpanevv" };
 
 /** ≤ 60 characters: what people search for, then the brand. */

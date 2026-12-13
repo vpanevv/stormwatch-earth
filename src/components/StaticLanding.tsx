@@ -1,4 +1,4 @@
-import { FEATURES, REPO_URL } from "@/lib/site";
+import { FEATURES, MAKER, REPO_URL, SUPPORT_URL } from "@/lib/site";
 import { InstagramFollow } from "./ui/InstagramFollow";
 
 /**
@@ -46,6 +46,17 @@ export function StaticLanding() {
         </ul>
         <p className="mt-8 font-mono text-[11px] uppercase tracking-[0.16em] text-mute">
           <span className="animate-pulse">Loading the live globe…</span>
+        </p>
+        <p className="mt-8 font-mono text-[11px] uppercase tracking-[0.16em] text-mute sm:text-[12px]">
+          <a href={MAKER.url} rel="noopener noreferrer" className="hover:text-accent">
+            Built by {MAKER.handle}
+          </a>
+          <span aria-hidden className="mx-[0.7em] text-faint">
+            ·
+          </span>
+          <a href={SUPPORT_URL} rel="noopener" className="hover:text-accent">
+            Help keep StormWatch free :) ↗
+          </a>
         </p>
       </main>
     </div>

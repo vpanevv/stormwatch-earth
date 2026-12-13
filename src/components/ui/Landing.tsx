@@ -12,6 +12,7 @@ import { IconCrosshair, IconSearch } from "./icons";
 import { KIND_LABEL } from "./SearchPanel";
 import { Brand, Divider } from "./Brand";
 import { InstagramFollow } from "./InstagramFollow";
+import { MakerCredit } from "./MakerCredit";
 import { LightningHero } from "./LiveLightning";
 import { useLightningHotspot, useSatelliteLightning } from "@/hooks/useDataFeeds";
 
@@ -242,7 +243,7 @@ function LandingView() {
 
       {/* hero column: below the header (which holds the Instagram line); on short desktop screens the date kicker
           gives way so the whole column still fits */}
-      <section ref={heroRef} className="pointer-events-auto absolute inset-x-6 bottom-6 lg:bottom-auto lg:left-12 lg:right-auto lg:top-[max(13vh,152px)] lg:w-[min(780px,52vw)]">
+      <section ref={heroRef} className="pointer-events-auto absolute inset-x-6 bottom-6 lg:bottom-auto lg:left-12 lg:right-auto lg:top-[max(13vh,152px)] lg:w-[min(780px,52vw)] [@media(min-width:1024px)_and_(max-height:800px)]:lg:top-[140px]">
         <div className="hidden items-center gap-4 font-mono text-[12px] tracking-[0.16em] text-mute sm:flex [@media(min-width:1024px)_and_(max-height:800px)]:hidden">
           <span className="h-px w-8 bg-white/25" />
           <span className="whitespace-pre">{kicker}</span>
@@ -396,7 +397,8 @@ function LandingView() {
               Surprise me
             </button>
           </div>
-          <div className="mt-[2.6vh] hidden font-mono text-[11px] uppercase tracking-[0.16em] text-faint lg:block [@media(max-height:860px)]:!hidden">
+          <MakerCredit className="mt-4 sm:mt-5 lg:mt-[2.6vh] [@media(min-width:1024px)_and_(max-height:800px)]:lg:mt-2" />
+          <div className="mt-2 hidden font-mono text-[11px] uppercase tracking-[0.16em] text-faint lg:block [@media(max-height:960px)]:!hidden">
             Live data · Open-Meteo · RainViewer · NASA GIBS · OpenStreetMap
           </div>
         </motion.div>
