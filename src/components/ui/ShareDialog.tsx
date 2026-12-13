@@ -7,6 +7,8 @@ import { AppIcon } from "./LiveLightning";
 import { cardFileName, loadOrbitImage, renderShareCard, shareLink, shareText } from "@/lib/shareCard";
 import { IconClose } from "./icons";
 import { fetchMoon } from "@/lib/moonClient";
+import { useAuroraOutlook } from "@/hooks/useAurora";
+import { notable } from "@/lib/aurora";
 
 type Status = { kind: "idle" | "ok" | "err"; text: string };
 
@@ -16,6 +18,11 @@ export function ShareDialog() {
   const setOpen = useAppStore((s) => s.setShareOpen);
   const place = useAppStore((s) => s.selection);
   const weather = useAppStore((s) => s.weather.data);
+  const outlook = useAuroraOutlook();
+  // The aurora verdict, frozen while the dialog is open (it re-renders the card only when it changes level).
+  const auroraKey = notable(outlook) ? `${outlook!.level}:${outlook!.score}` : "";
+  const auroraRef = useRef(outlook);
+  auroraRef.current = outlook;
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle", text: "" });
@@ -30,8 +37,9 @@ export function ShareDialog() {
     setCanvas(null);
     setStatus({ kind: "idle", text: "" });
     (async () => {
-      const orbit = await loadOrbitImage(place);
-      const c = await renderShareCard(place, weather, orbit);
+      const au = notable(auroraRef.current) ? auroraRef.current : null;
+      const orbit = await loadOrbitImage(place, !!au);
+      const c = await renderShareCard(place, weather, orbit, au);
       if (alive) setCanvas(c);
     })()
       .catch(() => alive && setStatus({ kind: "err", text: "Couldn’t render the card" }))
@@ -39,7 +47,7 @@ export function ShareDialog() {
     return () => {
       alive = false;
     };
-  }, [open, place, weather]);
+  }, [open, place, weather, auroraKey]);
 
   useEffect(() => {
     if (!host.current) return;
@@ -73,7 +81,7 @@ export function ShareDialog() {
 
   if (!place) return null;
   const link = shareLink(place);
-  const text = weather ? shareText(place, weather, moonLit) : "";
+  const text = weather ? shareText(place, weather, moonLit, outlook) : "";
   const blob = () =>
     new Promise<Blob>((resolve, reject) => canvas?.toBlob((b) => (b ? resolve(b) : reject(new Error("no blob"))), "image/png"));
   const flash = (s: Status) => {

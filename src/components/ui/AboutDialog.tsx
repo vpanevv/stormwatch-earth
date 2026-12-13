@@ -176,6 +176,9 @@ function AboutView({ onClose }: { onClose: () => void }) {
                   ["Local map", "OpenStreetMap", "live"],
                   ["Global clouds, temperature and wind fields", "A climate model (OpenWeather tiles with a key)", "model"],
                   ["Snow cover and snowfall away from radar", "The same climate model", "model"],
+                  ["The aurora: where the northern lights are now, the Kp index and its 3-day forecast", "NOAA Space Weather Prediction Center (OVATION model, planetary K-index)", "live"],
+                  ["\u201cCan I see it?\u201d for a place", "Worked out here from NOAA's forecast, the place's geomagnetic latitude, its dark hours, Open-Meteo's cloud forecast and the Moon", "model"],
+                  ["Night photo layer, and the photo on an aurora share card", "NASA GIBS: last night's VIIRS Day/Night Band from NOAA-20 / NOAA-21", "live"],
                   ["Lightning strike counts: the landing number, each place, each pin", "Xweather (Vaisala's global network); the storm found with NOAA's GOES satellites and Open-Meteo", "live"],
                   ["Lightning flashes over the Americas, the last 5 minutes", "NOAA GOES-19 and GOES-18 Geostationary Lightning Mappers", "live"],
                   ["Lightning strikes worldwide (the landing's \u201cworldwide\u201d number)", "Estimated from NASA's LIS/OTD satellite record: ~44 flashes a second, by season and time of day", "model"],
@@ -196,6 +199,8 @@ function AboutView({ onClose }: { onClose: () => void }) {
                   ["Snow", "White ground is seasonal snow and sea ice. The pale wash with drifting flakes is falling snow."],
                   ["Lightning", "Each strike flashes, then ages from white through orange to deep red until it leaves the 15-minute, 1-hour or 24-hour window."],
                   ["Storms", "Rotating rings mark storm cells. Severe ones get spiral arms, and the dashed line is their next two hours of track."],
+                  ["Aurora", "The green curtains are the northern lights where NOAA's OVATION model puts them right now, brighter where the chance is higher, violet and red at the top in strong storms. They glow on the night side; by day only a faint trace shows where the oval is."],
+                  ["Night photo", "Switches the globe to NASA's photo of the whole planet from last night: city lights, moonlit cloud, fires, ships, and sometimes the aurora itself."],
                   ["The marker", "The orange lock is your place. Close up, a sharper NASA image is blended in around it."],
                 ]}
               />
@@ -215,6 +220,7 @@ function AboutView({ onClose }: { onClose: () => void }) {
                 items={[
                   ["Radar gaps", "Many oceans and countries have no public radar. There the rain layer stays empty in live mode."],
                   ["Lightning", "Strike counts are live from Xweather, but its free plan only counts the last 5 minutes within 100 km of a point. So the landing number is for the most active storm we can find, aimed with NOAA's GOES lightning satellites, which see every flash but only over the Americas and nearby oceans. The worldwide total is an estimate, and the flashes on the globe are still simulated from where storms usually form."],
+                  ["Aurora", "NOAA's model looks 30 to 90 minutes ahead, and the Kp forecast is for the whole planet in 3-hour steps, so a quiet forecast can still bring a surprise display (and a storm can fizzle). The \u201cCan I see it?\u201d score is a guide, not a promise; city lights and hills matter too. Northern lights only for now."],
                   ["Global fields", "Without an OpenWeather key, the worldwide clouds, temperature, wind and snow are a model. The numbers for your selected place are real."],
                   ["Resolution", "From orbit the globe is about 5 km per pixel. Near your place it sharpens to about 0.5 km."],
                 ]}
@@ -241,6 +247,7 @@ function AboutView({ onClose }: { onClose: () => void }) {
                   </a>
                 </li>
                 <li>Imagery: NASA GIBS / EOSDIS. Radar: RainViewer. Weather: Open-Meteo.</li>
+                <li>Aurora forecast and Kp index: NOAA Space Weather Prediction Center.</li>
                 <li>Moon: NASA Scientific Visualization Studio (Dial-A-Moon), US Naval Observatory.</li>
                 <li>Map data © OpenStreetMap contributors. Geocoding: Nominatim, Photon, Open-Meteo.</li>
                 <li>Town names for dropped pins: GeoNames, CC BY 4.0 (tiled by Watched, MIT).</li>

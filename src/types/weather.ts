@@ -22,7 +22,9 @@ export type DataSource =
   | "blitzortung"
   | "mock"
   | "model"
-  | "xweather";
+  | "xweather"
+  | "noaa-swpc"
+  | "nasa-gibs";
 
 export type CurrentWeather = {
   time: number; // epoch ms
@@ -202,3 +204,27 @@ export type MoonInfo = {
   sources: string[];
   fetchedAt: number;
 };
+
+/** One 3-hour slot of NOAA's planetary Kp index (0–9): observed, estimated, or forecast. */
+export type KpPoint = { time: number; kp: number; kind: "observed" | "estimated" | "predicted"; scale: string | null };
+
+/**
+ * The aurora right now (GET /api/aurora), from NOAA's Space Weather Prediction Center: the OVATION model's chance of
+ * aurora on a 1° grid for the northern hemisphere, valid ~30–90 minutes ahead, and the Kp index (last day + 3-day
+ * forecast). The grid is base64 bytes, `width` × `height`: row r is latitude r°N (0…90), column c is longitude c°E
+ * (0…359), each value the chance in percent.
+ */
+export type AuroraData =
+  | {
+      available: true;
+      source: "noaa-swpc";
+      observed: number;
+      forecastFor: number;
+      grid: { width: number; height: number; data: string };
+      /** The latest 1-minute estimate of Kp, and when it was taken. */
+      kpNow: number;
+      kpNowTime: number;
+      kp: KpPoint[];
+      fetchedAt: number;
+    }
+  | { available: false; reason: string };

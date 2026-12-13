@@ -13,6 +13,7 @@ import { PrecipitationLayer } from "./PrecipitationLayer";
 import { SnowfallLayer } from "./SnowfallLayer";
 import { LightningLayer } from "./LightningLayer";
 import { StormLayer } from "./StormLayer";
+import { AuroraLayer } from "./AuroraLayer";
 import { TemperatureLayer } from "./TemperatureLayer";
 import { WindLayer } from "./WindLayer";
 import { LocationMarker } from "./LocationMarker";
@@ -67,7 +68,7 @@ export default function GlobeCanvas({
       <Stars radius={150} depth={80} count={9000} factor={3.4} saturation={0.15} fade speed={0.2} />
       <Sun />
       <Suspense fallback={null}>
-        <Earth cloudShadow={layers.clouds ? 1 : 0} snow={layers.snow} />
+        <Earth cloudShadow={layers.clouds ? 1 : 0} snow={layers.snow} nightPhoto={layers.nightPhoto} />
         <TemperatureLayer enabled={layers.temperature} />
         <PrecipitationLayer enabled={layers.rain} />
         <SnowfallLayer enabled={layers.snow} />
@@ -75,6 +76,7 @@ export default function GlobeCanvas({
         <Graticule />
         <WindLayer enabled={layers.wind} />
         <StormLayer enabled={layers.storms} />
+        <AuroraLayer enabled={layers.aurora} />
         <LightningLayer enabled={layers.lightning} />
         <LocationMarker />
         <PinMarker />

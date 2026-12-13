@@ -37,7 +37,7 @@ export function TimelineSection() {
 
   return (
     <section>
-      <SectionHeader index="03" title="Timeline" />
+      <SectionHeader index="04" title="Timeline" />
       <div className="flex items-center gap-2">
         <button onClick={() => step(-3_600_000)} className="border border-line px-1.5 py-1 font-mono text-[10px] text-mute hover:text-ink" aria-label="Back one hour">
           −1H

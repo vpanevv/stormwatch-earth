@@ -12,6 +12,8 @@ const SOURCE_LABEL: Record<DataSource, { text: string; live: boolean }> = {
   mock: { text: "Simulated", live: false },
   model: { text: "Model", live: false },
   xweather: { text: "Xweather", live: true },
+  "noaa-swpc": { text: "NOAA SWPC", live: true },
+  "nasa-gibs": { text: "NASA GIBS", live: true },
 };
 
 /** Every data block says where it came from — live feeds in green, synthetic in amber. */

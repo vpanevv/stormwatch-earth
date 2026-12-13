@@ -1,9 +1,9 @@
 "use client";
 
 import { create } from "zustand";
-import type { AppConfig, LatLon, LiveLightning, Place, RadarIndex, StormCell, WeatherBundle } from "@/types/weather";
+import type { AppConfig, AuroraData, LatLon, LiveLightning, Place, RadarIndex, StormCell, WeatherBundle } from "@/types/weather";
 
-export type LayerId = "clouds" | "rain" | "snow" | "lightning" | "storms" | "temperature" | "wind";
+export type LayerId = "aurora" | "clouds" | "rain" | "snow" | "lightning" | "storms" | "temperature" | "wind" | "nightPhoto";
 export type LightningWindow = "15m" | "1h" | "24h";
 export type Speed = 1 | 5 | 10;
 
@@ -65,6 +65,8 @@ type State = {
   aboutOpen: boolean;
   /** Live strikes around the selected place (Xweather); null until the first answer. */
   liveLightning: LiveLightning | null;
+  /** NOAA's aurora forecast and Kp (refreshed every 5 minutes); null until the first answer. */
+  aurora: AuroraData | null;
   /** A pin dropped by clicking the globe (Watched-style): its card names the nearest town and offers its weather. */
   pin: DroppedPin | null;
   /** Screen space the UI panels cover (CSS px), so overlays on the globe stay clear of them. */
@@ -105,6 +107,7 @@ type Actions = {
   setShareOpen: (b: boolean) => void;
   setAboutOpen: (b: boolean) => void;
   setLiveLightning: (l: LiveLightning | null) => void;
+  setAurora: (a: AuroraData | null) => void;
   dropPin: (p: LatLon) => void;
   clearPin: () => void;
   setUiInsets: (i: State["uiInsets"]) => void;
@@ -117,7 +120,7 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
   fly: null,
   hover: null,
   cameraAltitudeKm: 0,
-  layers: { clouds: true, rain: true, snow: true, lightning: true, storms: false, temperature: false, wind: false },
+  layers: { aurora: true, clouds: true, rain: true, snow: true, lightning: true, storms: false, temperature: false, wind: false, nightPhoto: false },
   lightningWindow: "1h",
   live: true,
   playing: false,
@@ -137,6 +140,7 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
   shareOpen: false,
   aboutOpen: false,
   liveLightning: null,
+  aurora: null,
   pin: null,
   uiInsets: { top: 0, right: 0, bottom: 0, left: 0 },
   landingBand: null,
@@ -201,6 +205,7 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
   setShareOpen: (shareOpen) => set({ shareOpen }),
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
   setLiveLightning: (liveLightning) => set({ liveLightning }),
+  setAurora: (aurora) => set({ aurora }),
   dropPin: (p) => set({ pin: { id: Date.now(), lat: Math.round(p.lat * 1e5) / 1e5, lon: Math.round(p.lon * 1e5) / 1e5 } }),
   clearPin: () => set({ pin: null }),
   setLandingBand: (b) => {

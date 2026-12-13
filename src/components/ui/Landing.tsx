@@ -14,6 +14,9 @@ import { Brand, Divider } from "./Brand";
 import { InstagramFollow } from "./InstagramFollow";
 import { MakerCredit } from "./MakerCredit";
 import { LightningHero } from "./LiveLightning";
+import { AuroraHero } from "./Aurora";
+import { useAuroraLive } from "@/hooks/useAurora";
+import { bestSpot } from "@/lib/aurora";
 import { useLightningHotspot, useSatelliteLightning } from "@/hooks/useDataFeeds";
 
 /**
@@ -22,11 +25,8 @@ import { useLightningHotspot, useSatelliteLightning } from "@/hooks/useDataFeeds
  * on the globe — enters the observatory and dives to it. "Explore the globe" enters without a place.
  */
 
-/** The landing's quick picks, after "↺ last place". */
-const TRY: Place[] = [
-  ...["New York", "London", "Sydney"].map((n) => GAZETTEER.find((p) => p.name === n)!),
-  { ...GAZETTEER.find((p) => p.name === "Sahara")!, id: "try-sahara", name: "Sahara Desert" },
-];
+/** The landing's quick picks, after "↺ last place" (then "✦ Northern lights" and "Surprise me"). */
+const TRY: Place[] = ["New York", "London", "Sydney"].map((n) => GAZETTEER.find((p) => p.name === n)!);
 
 /** Places with weather worth seeing; "Surprise me" also considers the live storm cells. */
 const SURPRISES: Place[] = [
@@ -39,6 +39,7 @@ const SURPRISES: Place[] = [
   { id: "s-darwin", name: "Darwin", context: "Northern Territory, Australia", kind: "city", lat: -12.4634, lon: 130.8456 },
   { id: "s-deathvalley", name: "Death Valley", context: "California, United States", kind: "place", lat: 36.5054, lon: -117.0794 },
   { id: "s-reunion", name: "Cilaos", context: "La Réunion", kind: "place", lat: -21.1342, lon: 55.4712 },
+  { ...GAZETTEER.find((p) => p.name === "Sahara")!, id: "s-sahara", name: "Sahara Desert" },
 ];
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -149,6 +150,7 @@ function LandingView() {
   }, []);
 
   /** Pick → dive. Selection first, so the entry flight targets it. */
+  const aurora = useAuroraLive();
   const go = useCallback(
     (p: Place) => {
       if (p.kind === "coords") selectCoordinates(p);
@@ -236,9 +238,12 @@ function LandingView() {
         </div>
       </header>
 
-      {/* the live lightning count: the page's headline number */}
-      <div className="pointer-events-auto absolute right-12 top-[15vh] hidden lg:block">
+      {/* the live lightning count (the page's headline number), and the aurora now under it */}
+      <div className="pointer-events-auto absolute right-12 top-[15vh] hidden flex-col items-end gap-[max(28px,5vh)] lg:flex [@media(min-width:1024px)_and_(max-height:800px)]:top-[110px]">
         <LightningHero hot={hot} sat={sat} now={now} onWatch={() => storm && go(storm.place)} onWatchSat={watchSat} />
+        <div className="[@media(max-height:719px)]:hidden">
+          <AuroraHero a={aurora} now={now} onWatch={go} />
+        </div>
       </div>
 
       {/* hero column: below the header (which holds the Instagram line); on short desktop screens the date kicker
@@ -363,9 +368,10 @@ function LandingView() {
           initial={{ opacity: 0, y: 10 }}
           animate={shown ? { opacity: 1, y: 0 } : undefined}
           transition={{ delay: 0.76, duration: 0.7 }}
-          className="mt-4 lg:hidden"
+          className="mt-4 flex flex-col gap-3 lg:hidden"
         >
           <LightningHero compact hot={hot} sat={sat} now={now} onWatch={() => storm && go(storm.place)} onWatchSat={watchSat} />
+          <AuroraHero compact a={aurora} now={now} onWatch={go} />
         </motion.div>
 
         <motion.div
@@ -390,6 +396,13 @@ function LandingView() {
                 {resume && i === 0 ? `↺ ${p.name}` : p.name}
               </button>
             ))}
+            <button
+              onClick={() => go(bestSpot(aurora, Date.now()))}
+              title="Fly to the best place to watch the northern lights right now"
+              className="border border-aurora/50 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-aurora transition-colors hover:bg-aurora/10 sm:px-3.5 sm:py-2.5 sm:text-[12px] sm:tracking-[0.16em]"
+            >
+              ✦ Northern lights
+            </button>
             <button
               onClick={surprise}
               className="border border-accent/50 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-accent transition-colors hover:bg-accent/10 sm:px-3.5 sm:py-2.5 sm:text-[12px] sm:tracking-[0.16em]"

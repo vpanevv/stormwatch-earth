@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { AppConfig, LightningHotspot, LiveLightning, RadarIndex, WeatherBundle, SatelliteLightning } from "@/types/weather";
+import type { AppConfig, AuroraData, LightningHotspot, LiveLightning, RadarIndex, WeatherBundle, SatelliteLightning } from "@/types/weather";
 import { clock, LIGHTNING_WINDOW_MS, useAppStore } from "@/store/useAppStore";
 import { radar } from "@/lib/radar/manager";
 import { MockLightningSource, type LightningSource } from "@/lib/lightning/source";
@@ -149,6 +149,27 @@ export function useSatelliteLightning() {
     };
   }, []);
   return sat;
+}
+
+/** NOAA's aurora forecast and Kp (/api/aurora), for the globe, the landing and every place; refreshed every 5 minutes. */
+export function useAuroraFeed() {
+  const setAurora = useAppStore((s) => s.setAurora);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const load = () =>
+      fetch("/api/aurora", { signal: ctrl.signal })
+        .then((r) => r.json() as Promise<AuroraData>)
+        .then(setAurora)
+        .catch(() => {
+          if (!ctrl.signal.aborted && !useAppStore.getState().aurora?.available) setAurora({ available: false, reason: "unreachable" });
+        });
+    load();
+    const id = setInterval(load, 5 * 60_000);
+    return () => {
+      ctrl.abort();
+      clearInterval(id);
+    };
+  }, [setAurora]);
 }
 
 /** Runs the lightning source and publishes strike stats + storm cells at a low rate. */

@@ -36,6 +36,21 @@ export const IconStorm = (p: SVGProps<SVGSVGElement>) => (
     <path d="M17 7c2 0 3 1 3 2.2M18 11c1.6.2 2.4 1 2.4 2" />
   </svg>
 );
+/** Aurora: curtains hanging over the horizon. */
+export const IconAurora = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M3 9c3-3 6 1 9-2s6-2 9 0" />
+    <path d="M5 9.5v6M8.5 8.6v8M12 7.4v7.6M15.5 6.6v9.4M19 7.6v6.4" opacity={0.75} />
+    <path d="M2.5 20h19" />
+  </svg>
+);
+/** Night photo: a crescent over a city's lights. */
+export const IconNightPhoto = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M15.5 3.5a6 6 0 1 0 5 8.6 5 5 0 0 1-5-8.6Z" />
+    <path d="M3 21v-3h3v-2h3v5M12 21v-4h3v4M17 21v-2h4v2" />
+  </svg>
+);
 export const IconThermo = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0Z" />

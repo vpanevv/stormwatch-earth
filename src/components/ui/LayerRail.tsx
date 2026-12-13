@@ -3,12 +3,13 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { DataSource } from "@/types/weather";
 import { type LayerId, type LightningWindow, useAppStore } from "@/store/useAppStore";
-import { IconBolt, IconCloud, IconRain, IconSnow, IconStorm, IconThermo, IconWind } from "./icons";
+import { IconAurora, IconBolt, IconCloud, IconNightPhoto, IconRain, IconSnow, IconStorm, IconThermo, IconWind } from "./icons";
 import { Segmented } from "./primitives";
 
 type Def = { id: LayerId; label: string; Icon: typeof IconCloud };
 
 const LAYERS: Def[] = [
+  { id: "aurora", label: "Aurora", Icon: IconAurora },
   { id: "clouds", label: "Clouds", Icon: IconCloud },
   { id: "rain", label: "Rain", Icon: IconRain },
   { id: "snow", label: "Snow", Icon: IconSnow },
@@ -16,12 +17,15 @@ const LAYERS: Def[] = [
   { id: "storms", label: "Storms", Icon: IconStorm },
   { id: "temperature", label: "Temp", Icon: IconThermo },
   { id: "wind", label: "Wind", Icon: IconWind },
+  { id: "nightPhoto", label: "Night photo", Icon: IconNightPhoto },
 ];
 
 export function useLayerSources(): Record<LayerId, DataSource> {
   const owm = useAppStore((s) => s.config.openweather);
   const radarLive = useAppStore((s) => s.radar.status === "ready");
   return {
+    aurora: "noaa-swpc",
+    nightPhoto: "nasa-gibs",
     clouds: owm ? "openweather" : "model",
     rain: radarLive ? "rainviewer" : "mock",
     snow: "model",

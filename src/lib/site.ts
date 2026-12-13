@@ -17,7 +17,7 @@ export const AUTHOR = { name: "vpanevv", url: "https://github.com/vpanevv" };
 export const TITLE = "Live Lightning Map, Weather Radar & 3D Globe | StormWatch";
 /** ≤ 160 characters. */
 export const DESCRIPTION =
-  "Watch live lightning strikes, weather radar, clouds and snow on a real-time 3D Earth. Free 48-hour and 7-day forecast for any city. No sign-up.";
+  "Watch live lightning, weather radar and the northern lights on a real-time 3D Earth. Aurora and 7-day forecast for any city. Free, no sign-up.";
 export const TAGLINE = "Every storm, watched live from orbit.";
 
 /**
@@ -51,9 +51,15 @@ export const KEYWORDS = [
   "cloud map",
   "sunrise and sunset times",
   "weather from space",
+  "northern lights forecast",
+  "aurora forecast",
+  "aurora borealis map",
+  "Kp index",
+  "can I see the northern lights tonight",
 ];
 
 export const FEATURES = [
+  "Northern lights live on the globe from NOAA's aurora forecast, with the Kp index, a 3-day outlook and a \u201cCan I see it tonight?\u201d score for any place",
   "Live lightning strike counts from Xweather, for the most active storm on Earth and for any place you pick",
   "Live weather radar (RainViewer) for rain and snow, played back over the last two hours",
   "A photoreal 3D Earth with clouds, snow cover, temperature and wind layers, lit by the real sun",

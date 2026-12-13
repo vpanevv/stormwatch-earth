@@ -6,12 +6,17 @@ import { Summary } from "./sidebar/Summary";
 import { Events } from "./sidebar/Events";
 import { TimelineSection } from "./sidebar/TimelineSection";
 import { GlobalOverview } from "./sidebar/GlobalOverview";
+import { AuroraSection } from "./Aurora";
+import { useAuroraLive, useAuroraOutlook } from "@/hooks/useAurora";
 import { IconClose, IconShare } from "./icons";
 
 export function Sidebar() {
   const selection = useAppStore((s) => s.selection);
   const select = useAppStore((s) => s.select);
   const owm = useAppStore((s) => s.config.openweather);
+  const aurora = useAuroraLive();
+  const outlook = useAuroraOutlook();
+  const offset = useAppStore((s) => s.weather.data?.utcOffsetSeconds);
 
   return (
     <div className="panel bright-data flex min-h-0 flex-1 flex-col">
@@ -48,6 +53,7 @@ export function Sidebar() {
             {selection ? (
               <>
                 <Summary place={selection} />
+                <AuroraSection a={aurora} o={outlook} offsetSec={offset ?? Math.round(selection.lon / 15) * 3600} index="02" />
                 <Events place={selection} />
                 <TimelineSection />
               </>
@@ -60,7 +66,7 @@ export function Sidebar() {
       <footer className="border-t border-line px-5 py-2.5 font-mono text-[9px] leading-relaxed tracking-[0.06em] text-faint">
         Weather: Open-Meteo{owm ? " · OpenWeather" : ""} · Radar: RainViewer ·
         Geocoding: Open-Meteo, Nominatim, Photon, GeoNames · Map data © OpenStreetMap contributors · Imagery: NASA GIBS · Moon: NASA SVS, USNO · Earth textures ©
-        Solar System Scope (CC BY 4.0), modified · Lightning &amp; storm cells simulated
+        Solar System Scope (CC BY 4.0), modified · Aurora &amp; Kp: NOAA SWPC · Night photo: NASA VIIRS · Lightning &amp; storm cells simulated
       </footer>
     </div>
   );

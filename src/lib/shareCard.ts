@@ -7,6 +7,7 @@ import { fmtDate, fmtDay, fmtTime } from "@/lib/format";
 import { nextSunEvent } from "@/lib/sun";
 import { litLabel, moonInSky, moonPhase, moonSvg } from "@/lib/moon";
 import { fetchMoon, phaseLabel } from "@/lib/moonClient";
+import { notable, type AuroraOutlook } from "@/lib/aurora";
 
 export const CARD_W = 1200;
 export const CARD_H = 630;
@@ -61,14 +62,37 @@ function gapFraction(img: HTMLImageElement) {
   return dark / (64 * 64);
 }
 
+/** Mean brightness (0–255) of an image: a Day/Night Band tile over a place in daylight comes back black. */
+function meanLuma(img: HTMLImageElement) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 32;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, 32, 32);
+  const d = ctx.getImageData(0, 0, 32, 32).data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) / 3;
+  return sum / (32 * 32);
+}
+
 /**
  * The most recent complete true-colour look at the place from NASA GIBS: yesterday's VIIRS (NOAA-20, then
  * Suomi NPP), falling back to the Blue Marble composite when the swaths have gaps.
  */
-export async function loadOrbitImage(place: Place): Promise<OrbitImage | null> {
+export async function loadOrbitImage(place: Place, night = false): Promise<OrbitImage | null> {
   const y = new Date(Date.now() - 86_400_000);
   const day = y.toISOString().slice(0, 10);
   const label = `${fmtDate(y.getTime()).toUpperCase()}`;
+  // For an aurora card: last night from orbit (VIIRS Day/Night Band), when the place was in the dark.
+  if (night) {
+    for (const sat of ["NOAA20", "NOAA21"]) {
+      try {
+        const img = await loadImage(gibsUrl(`VIIRS_${sat}_DayNightBand_At_Sensor_Radiance`, day, place.lat, place.lon, 1024));
+        if (meanLuma(img) > 6) return { img, label: `NIGHT FROM ORBIT · ${label} · ${sat.replace("NOAA", "NOAA-")} VIIRS`, credit: "NASA GIBS / EOSDIS", halfKm: HALF_KM };
+      } catch {
+        /* try the next source */
+      }
+    }
+  }
   const tries: [string, string, string, string][] = [
     ["VIIRS_NOAA20_CorrectedReflectance_TrueColor", day, `FROM ORBIT · ${label} · NOAA-20 VIIRS`, "NASA GIBS / EOSDIS"],
     ["VIIRS_SNPP_CorrectedReflectance_TrueColor", day, `FROM ORBIT · ${label} · SUOMI NPP VIIRS`, "NASA GIBS / EOSDIS"],
@@ -119,7 +143,17 @@ export function outlook(w: WeatherBundle) {
   return `Dry week ahead · highs up to ${Math.round(hot)}°`;
 }
 
-export async function renderShareCard(place: Place, w: WeatherBundle, orbit: OrbitImage | null): Promise<HTMLCanvasElement> {
+/** The aurora card's headline for a verdict worth sharing. */
+export function auroraHeadline(o: AuroraOutlook) {
+  return o.level === "now" ? "Northern lights now" : o.level === "great" ? "Northern lights tonight" : o.level === "good" ? "Good aurora chance" : "Aurora possible tonight";
+}
+
+/**
+ * The card: the place from orbit on the left, the forecast on the right. With an aurora verdict worth sharing
+ * (`notable`), the northern lights lead: their headline in aurora green, Kp / chance / cloud / Moon as the stats.
+ */
+export async function renderShareCard(place: Place, w: WeatherBundle, orbit: OrbitImage | null, aurora: AuroraOutlook | null = null): Promise<HTMLCanvasElement> {
+  const au = notable(aurora) ? aurora : null;
   await document.fonts.ready;
   const { sans, mono } = fontFamilies();
   const c = document.createElement("canvas");
@@ -129,7 +163,8 @@ export async function renderShareCard(place: Place, w: WeatherBundle, orbit: Orb
   ctx.scale(SCALE, SCALE);
   ctx.textBaseline = "alphabetic";
 
-  const INK = "#07090c", BONE = "#ece8e0", MUTE = "#c9cfd6", FAINT = "#929ba6", ACCENT = "#ff7a1a", LINE = "rgba(255,255,255,0.12)";
+  const INK = "#07090c", BONE = "#ece8e0", MUTE = "#c9cfd6", FAINT = "#929ba6", LINE = "rgba(255,255,255,0.12)";
+  const ACCENT = au ? "#5cf2a6" : "#ff7a1a";
   ctx.fillStyle = INK;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
 
@@ -279,7 +314,7 @@ export async function renderShareCard(place: Place, w: WeatherBundle, orbit: Orb
   const maxW = R - X;
   let size = 64;
   ctx.font = `300 ${size}px ${sans}`;
-  const h1 = headline(place, w);
+  const h1 = au ? auroraHeadline(au) : headline(place, w);
   while (ctx.measureText(h1).width > maxW && size > 34) ctx.font = `300 ${(size -= 2)}px ${sans}`;
   ctx.fillStyle = BONE;
   ctx.fillText(h1, X - 3, 172);
@@ -293,7 +328,12 @@ export async function renderShareCard(place: Place, w: WeatherBundle, orbit: Orb
   const today = w.daily[0];
   ctx.fillStyle = MUTE;
   ctx.font = `400 17px ${sans}`;
-  const sub = [`Feels ${Math.round(w.current.feelsLike)}°`, today ? `H ${Math.round(today.tMax)}° L ${Math.round(today.tMin)}°` : "", place.context ?? ""]
+  const kp1 = (k: number) => (Math.round(k * 10) / 10).toString();
+  const sub = (
+    au
+      ? [`${Math.round(w.current.temperature)}° · ${describeCode(w.current.weatherCode).toLowerCase()}`, `Kp ${kp1(au.kpTonight)} forecast`, au.best !== null ? `best ${fmtTime(au.best, w.utcOffsetSeconds)}` : ""]
+      : [`Feels ${Math.round(w.current.feelsLike)}°`, today ? `H ${Math.round(today.tMax)}° L ${Math.round(today.tMin)}°` : "", place.context ?? ""]
+  )
     .filter(Boolean)
     .join("  ·  ");
   ctx.fillText(sub.length > 60 ? sub.slice(0, 58) + "…" : sub, X, 270);
@@ -323,7 +363,7 @@ export async function renderShareCard(place: Place, w: WeatherBundle, orbit: Orb
   }
   ctx.fillStyle = "#e3e8ee";
   ctx.font = `400 17px ${sans}`;
-  let look = outlook(w);
+  let look = au?.dark ? `Dark ${fmtTime(au.dark.start, w.utcOffsetSeconds)}–${fmtTime(au.dark.end, w.utcOffsetSeconds)} · look ${au.look}` : outlook(w);
   const room = R - X - (sunW ? sunW + 24 : 0);
   while (look.length > 4 && ctx.measureText(look).width > room) look = look.slice(0, -2).trimEnd() + "…";
   ctx.fillText(look, X, 300);
@@ -332,12 +372,19 @@ export async function renderShareCard(place: Place, w: WeatherBundle, orbit: Orb
   const next24 = w.hourly.filter((h) => h.time > Date.now() && h.time <= Date.now() + 86_400_000);
   const rain24 = next24.reduce((s, h) => s + Math.max(0, h.precipitation - h.snowfall), 0);
   const snow24 = next24.reduce((s, h) => s + h.snowfall, 0);
-  const stats: [string, string, string][] = [
-    ["RAIN 24H", `${rain24.toFixed(1)}`, "mm"],
-    ["SNOW 24H", `${snow24.toFixed(1)}`, "cm"],
-    ["WIND", `${Math.round(w.current.windSpeed)}`, `km/h ${compass(w.current.windDirection)}`],
-    ["CLOUD", `${Math.round(w.current.cloudCover)}`, "%"],
-  ];
+  const stats: [string, string, string][] = au
+    ? [
+        ["AURORA", `${au.score}`, "/100"],
+        ["KP TONIGHT", kp1(au.kpTonight), au.need.horizon > 0 ? `needs ${kp1(au.need.horizon)}` : ""],
+        ["CLOUD", `${Math.round(au.cloud ?? w.current.cloudCover)}`, "%"],
+        ["MOON", `${Math.round(au.moon * 100)}`, "% lit"],
+      ]
+    : [
+        ["RAIN 24H", `${rain24.toFixed(1)}`, "mm"],
+        ["SNOW 24H", `${snow24.toFixed(1)}`, "cm"],
+        ["WIND", `${Math.round(w.current.windSpeed)}`, `km/h ${compass(w.current.windDirection)}`],
+        ["CLOUD", `${Math.round(w.current.cloudCover)}`, "%"],
+      ];
   const colW = (R - X) / 4;
   ctx.fillStyle = LINE;
   ctx.fillRect(X, 326, R - X, 1);
@@ -396,7 +443,7 @@ export async function renderShareCard(place: Place, w: WeatherBundle, orbit: Orb
   ctx.fillRect(X, 574, R - X, 1);
   ctx.fillStyle = MUTE;
   ctx.font = `400 11px ${mono}`;
-  tracked(ctx, "STORMWATCH EARTH · LIVE WEATHER FROM ORBIT", X, 602, 1.4);
+  tracked(ctx, au ? "STORMWATCH EARTH · AURORA DATA: NOAA SWPC" : "STORMWATCH EARTH · LIVE WEATHER FROM ORBIT", X, 602, 1.4);
   tracked(ctx, `${formatLat(place.lat, 2)} ${formatLon(place.lon, 2)}`, R, 602, 1.4, "right");
 
   ctx.strokeStyle = LINE;
@@ -413,7 +460,7 @@ export function shareLink(place: Place) {
 }
 
 /** The post text. `moonLit` is NASA's lit fraction when the share card has it. */
-export function shareText(place: Place, w: WeatherBundle, moonLit?: number) {
+export function shareText(place: Place, w: WeatherBundle, moonLit?: number, aurora: AuroraOutlook | null = null) {
   const ev = nextSunEvent(w.daily, w.current.isDay);
   const sun =
     ev && (ev.kind === "sunrise" || ev.kind === "sunset")
@@ -425,7 +472,10 @@ export function shareText(place: Place, w: WeatherBundle, moonLit?: number) {
           : "";
   const moon = moonPhase();
   const moonLine = ` ${/moon$/.test(moon.name) ? moon.name : `${moon.name} moon`}, ${litLabel(moonLit ?? moon.illumination)} lit.`;
-  return `${Math.round(w.current.temperature)}° and ${describeCode(w.current.weatherCode).toLowerCase()} in ${place.name} right now. ${outlook(w)}.${sun}${moonLine}`;
+  const lights = notable(aurora)
+    ? `${auroraHeadline(aurora!)} in ${place.name}: ${aurora!.score}/100, Kp ${(Math.round(aurora!.kpTonight * 10) / 10).toString()} forecast${aurora!.best !== null ? `, best around ${fmtTime(aurora!.best, w.utcOffsetSeconds)}` : ""}, look ${aurora!.look}. `
+    : "";
+  return `${lights}${Math.round(w.current.temperature)}° and ${describeCode(w.current.weatherCode).toLowerCase()} in ${place.name} right now. ${outlook(w)}.${sun}${moonLine}`;
 }
 
 export function cardFileName(place: Place) {

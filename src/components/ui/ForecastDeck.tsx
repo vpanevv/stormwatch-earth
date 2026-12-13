@@ -17,6 +17,8 @@ import { SnowOverlay } from "./SnowOverlay";
 import { RainOverlay } from "./RainOverlay";
 import { LightningOverlay } from "./LightningOverlay";
 import { strikeLine } from "./LiveLightning";
+import { AuroraDeckLine } from "./Aurora";
+import { useAuroraOutlook } from "@/hooks/useAurora";
 
 type Tab = "48h" | "7d";
 const HOUR = 3_600_000;
@@ -109,6 +111,7 @@ function DeckHeader({
 }) {
   const sel = useAppStore((s) => s.selection)!;
   const strikes = strikeLine(useAppStore((s) => s.liveLightning), true);
+  const aurora = useAuroraOutlook();
   const today = w?.daily[0];
   return (
     <header className={`relative flex items-center gap-x-5 border-b border-line px-4 py-2.5 md:px-5 ${compact ? "flex-wrap gap-y-1" : ""}`}>
@@ -119,6 +122,11 @@ function DeckHeader({
           <div className="truncate font-mono text-[10px] text-mute">
             {sel.context ? `${sel.context} · ` : ""}
             {formatLat(sel.lat, 2)} {formatLon(sel.lon, 2)}
+          </div>
+        )}
+        {aurora && (
+          <div className="truncate leading-tight">
+            <AuroraDeckLine o={aurora} />
           </div>
         )}
       </div>

@@ -94,7 +94,7 @@ export function Events({ place: sel }: { place: Place }) {
 
   return (
     <section>
-      <SectionHeader index="02" title="Active events" right={<span className="font-mono text-[10px] text-mute">{rows.length}</span>} />
+      <SectionHeader index="03" title="Active events" right={<span className="font-mono text-[10px] text-mute">{rows.length}</span>} />
       {rows.length === 0 ? (
         <div className="border border-dashed border-line px-3 py-4 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-mute">
           No active events within {RANGE_KM.toLocaleString("en-US")} km

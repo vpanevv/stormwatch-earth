@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Place } from "@/types/weather";
 import { useAppStore } from "@/store/useAppStore";
-import { useBootstrap, useLightningFeed, useLiveLightningSync, useWeatherSync } from "@/hooks/useDataFeeds";
+import { useAuroraFeed, useBootstrap, useLightningFeed, useLiveLightningSync, useWeatherSync } from "@/hooks/useDataFeeds";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { TopBar } from "./ui/TopBar";
 import { LayerRail } from "./ui/LayerRail";
@@ -87,6 +87,7 @@ export function StormWatchApp() {
   useWeatherSync();
   useLiveLightningSync();
   useLightningFeed();
+  useAuroraFeed();
   usePersistedPlace();
   const desktop = useMediaQuery("(min-width: 1024px)");
   const vh = useViewportHeight();
