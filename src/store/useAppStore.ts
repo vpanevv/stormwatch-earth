@@ -64,6 +64,8 @@ type State = {
   shareOpen: boolean;
   /** The NASA night photo popup. */
   nightOpen: boolean;
+  /** The "aurora from space" photo open in the lightbox (an index into SPACE_PHOTOS), or null. */
+  spacePhoto: number | null;
   aboutOpen: boolean;
   /** Live strikes around the selected place (Xweather); null until the first answer. */
   liveLightning: LiveLightning | null;
@@ -108,6 +110,7 @@ type Actions = {
   leave: () => void;
   setShareOpen: (b: boolean) => void;
   setNightOpen: (b: boolean) => void;
+  setSpacePhoto: (i: number | null) => void;
   setAboutOpen: (b: boolean) => void;
   setLiveLightning: (l: LiveLightning | null) => void;
   setAurora: (a: AuroraData | null) => void;
@@ -142,6 +145,7 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
   configReady: false,
   shareOpen: false,
   nightOpen: false,
+  spacePhoto: null,
   aboutOpen: false,
   liveLightning: null,
   aurora: null,
@@ -205,9 +209,10 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
   setSheetOpen: (sheetOpen) => set({ sheetOpen }),
   setGlobeReady: () => set({ globeReady: true }),
   enter: () => set({ entered: true }),
-  leave: () => set({ entered: false, pin: null, shareOpen: false, nightOpen: false, aboutOpen: false, sheetOpen: false }),
+  leave: () => set({ entered: false, pin: null, shareOpen: false, nightOpen: false, spacePhoto: null, aboutOpen: false, sheetOpen: false }),
   setShareOpen: (shareOpen) => set({ shareOpen }),
   setNightOpen: (nightOpen) => set({ nightOpen }),
+  setSpacePhoto: (spacePhoto) => set({ spacePhoto }),
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
   setLiveLightning: (liveLightning) => set({ liveLightning }),
   setAurora: (aurora) => set({ aurora }),

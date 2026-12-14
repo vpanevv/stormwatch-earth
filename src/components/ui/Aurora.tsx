@@ -7,6 +7,7 @@ import { fmtDay, fmtTime } from "@/lib/format";
 import { IconAurora, IconNightPhoto } from "./icons";
 import { useAppStore } from "@/store/useAppStore";
 import { SectionHeader, SourceBadge } from "./primitives";
+import { AuroraSpaceStrip } from "./AuroraSpace";
 
 /**
  * The northern lights in the interface: the landing's "Aurora now" readout, the 3-day Kp outlook strip, the place
@@ -235,6 +236,7 @@ export function AuroraSection({ a, o, offsetSec, index }: { a: AuroraLive | null
         <KpStrip a={a} offsetSec={offsetSec} need={o.need.horizon} />
       </div>
       <NightPhotoLink />
+      <AuroraSpaceStrip />
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { breadcrumbLd, Faq, faqLd, H2, JsonLd, linkCls, SeoPage, Stat } from "@/
 import { loadAurora } from "@/lib/server/swpc";
 import { AURORA_SPOTS, geomagLat, kpLevel, kpNeeded, nearbyAurora, peakChance, reachFor, upcomingKp, type AuroraLive } from "@/lib/aurora";
 import { OG_IMAGE, SITE_URL, TWITTER_IMAGE } from "@/lib/site";
+import { SPACE_PHOTOS, spaceDate, spaceFull, spaceNasaUrl, spaceThumb } from "@/lib/auroraSpace";
 
 /**
  * The aurora page: "aurora lights tonight" in plain, server-rendered HTML for search engines and for people who just
@@ -177,6 +178,17 @@ export default async function AuroraPage() {
         name: "Best places to see the northern lights",
         itemListElement: AURORA_SPOTS.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: `${p.name}, ${p.context}` })),
       },
+      ...SPACE_PHOTOS.map((p) => ({
+        "@type": "ImageObject",
+        contentUrl: `${SITE_URL}${spaceFull(p)}`,
+        thumbnailUrl: `${SITE_URL}${spaceThumb(p)}`,
+        name: p.title,
+        description: p.alt,
+        dateCreated: p.date,
+        creditText: p.credit,
+        copyrightNotice: "Public domain (NASA)",
+        acquireLicensePage: spaceNasaUrl(p),
+      })),
       breadcrumbLd(crumbs),
       faqLd(FAQ),
     ],
@@ -297,13 +309,48 @@ export default async function AuroraPage() {
         Over the Arctic the auroral oval shows up as a pale ring around the pole. On StormWatch, open any place and choose{" "}
         <em>Night photo</em> to see last night&apos;s picture of it, of the Arctic or of the whole planet, and download it.
       </p>
+      <p className="mt-4">
+        Astronauts on the International Space Station, about 400 km up, fly above the aurora, so they look down onto its
+        curtains. Green comes from oxygen; the red fringe on top is oxygen higher up, where the air is thinnest.
+      </p>
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        {SPACE_PHOTOS.map((p) => (
+          <figure key={p.id} className="m-0">
+            <a href={spaceFull(p)} className="block overflow-hidden border border-white/10 bg-black">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={spaceThumb(p)}
+                srcSet={`${spaceThumb(p)} 640w, ${spaceFull(p)} 1920w`}
+                sizes="(min-width: 640px) 360px, 100vw"
+                width={640}
+                height={427}
+                alt={p.alt}
+                loading="lazy"
+                decoding="async"
+                className="aspect-[3/2] h-auto w-full object-cover"
+              />
+            </a>
+            <figcaption className="mt-2 text-[14px] leading-snug">
+              <span className="text-ink">{p.title}</span>
+              <span className="text-mute">
+                {" "}
+                · {spaceDate(p)}, {p.where}. Photo:{" "}
+                <a href={spaceNasaUrl(p)} className={linkCls} rel="noopener">
+                  {p.credit}
+                </a>
+              </span>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
 
       <H2>Questions</H2>
       <Faq items={FAQ} />
 
       <p className="mt-14 text-[14px] text-mute">
         Sources: NOAA Space Weather Prediction Center (OVATION aurora forecast, planetary Kp index and 3-day forecast);
-        NASA GIBS / EOSDIS (VIIRS Day/Night Band). The Kp each city needs uses its corrected geomagnetic latitude and
+        NASA GIBS / EOSDIS (VIIRS Day/Night Band); NASA Image and Video Library (photos from the International Space
+        Station). The Kp each city needs uses its corrected geomagnetic latitude and
         NOAA&apos;s aurora viewline, so it is a guide, not a promise.
       </p>
     </SeoPage>
