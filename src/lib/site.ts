@@ -51,11 +51,23 @@ export const KEYWORDS = [
   "cloud map",
   "sunrise and sunset times",
   "weather from space",
+  "aurora lights",
+  "aurora lights tonight",
+  "northern lights",
+  "northern lights tonight",
   "northern lights forecast",
   "aurora forecast",
+  "aurora forecast tonight",
+  "aurora borealis",
+  "aurora borealis tonight",
   "aurora borealis map",
+  "live aurora map",
+  "aurora tracker",
   "Kp index",
+  "geomagnetic storm",
+  "space weather",
   "can I see the northern lights tonight",
+  "earth at night from space",
 ];
 
 export const FEATURES = [
@@ -66,4 +78,5 @@ export const FEATURES = [
   "Current conditions, a 48-hour chart and a 7-day forecast for any city (Open-Meteo)",
   "Click anywhere on the globe to see the nearest town and its weather",
   "Share a forecast as an image with yesterday's real NASA satellite view of the place",
+  "Last night's photo from NASA's VIIRS satellite of any place, the Arctic's aurora oval or the whole Earth at night, to download",
 ];

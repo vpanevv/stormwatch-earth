@@ -17,7 +17,6 @@ const LAYERS: Def[] = [
   { id: "storms", label: "Storms", Icon: IconStorm },
   { id: "temperature", label: "Temp", Icon: IconThermo },
   { id: "wind", label: "Wind", Icon: IconWind },
-  { id: "nightPhoto", label: "Night photo", Icon: IconNightPhoto },
 ];
 
 export function useLayerSources(): Record<LayerId, DataSource> {
@@ -25,7 +24,6 @@ export function useLayerSources(): Record<LayerId, DataSource> {
   const radarLive = useAppStore((s) => s.radar.status === "ready");
   return {
     aurora: "noaa-swpc",
-    nightPhoto: "nasa-gibs",
     clouds: owm ? "openweather" : "model",
     rain: radarLive ? "rainviewer" : "mock",
     snow: "model",
@@ -43,6 +41,7 @@ export function LayerRail({ scroll = false }: { scroll?: boolean }) {
   const win = useAppStore((s) => s.lightningWindow);
   const setWin = useAppStore((s) => s.setLightningWindow);
   const sources = useLayerSources();
+  const openNight = useAppStore((s) => s.setNightOpen);
 
   return (
     <nav aria-label="Weather layers" className={`flex items-center gap-1.5 ${scroll ? "scroll-thin overflow-x-auto pb-1" : "flex-wrap"}`}>
@@ -69,6 +68,16 @@ export function LayerRail({ scroll = false }: { scroll?: boolean }) {
           </button>
         );
       })}
+      <button
+        onClick={() => openNight(true)}
+        aria-haspopup="dialog"
+        title="Night photo · NASA VIIRS, last night"
+        className="panel flex shrink-0 items-center gap-2 py-1.5 pl-2.5 pr-3 text-mute transition-colors hover:text-ink"
+      >
+        <IconNightPhoto width={16} height={16} />
+        <span className="text-[12px] font-light tracking-wide">Night photo</span>
+        <span aria-hidden className="text-[10px] text-faint">↗</span>
+      </button>
       <AnimatePresence initial={false}>
         {layers.lightning && (
           <motion.div initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }} className="panel shrink-0">

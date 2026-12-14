@@ -35,7 +35,7 @@ export function useBootstrap() {
       }
     };
     load();
-    const id = setInterval(load, 5 * 60_000);
+    const id = setInterval(() => !document.hidden && load(), 5 * 60_000);
     return () => {
       clearInterval(id);
       off();
@@ -66,7 +66,7 @@ export function useWeatherSync() {
           setWeather({ status: "ready", data: mockWeather({ lat, lon }), error: String(e) });
         });
     load();
-    const id = setInterval(load, 10 * 60_000);
+    const id = setInterval(() => !document.hidden && load(), 10 * 60_000);
     return () => {
       ctrl.abort();
       clearInterval(id);
@@ -94,7 +94,8 @@ export function useLiveLightningSync() {
           if (!ctrl.signal.aborted) setLive({ available: false, reason: "unreachable" });
         });
     load();
-    const id = setInterval(load, 60_000);
+    // Background tabs don't poll (Xweather bills per call); the next visible tick catches up.
+    const id = setInterval(() => !document.hidden && load(), 60_000);
     return () => {
       ctrl.abort();
       clearInterval(id);
@@ -120,7 +121,8 @@ export function useLightningHotspot() {
           if (!ctrl.signal.aborted) setHot({ available: false, reason: "unreachable" });
         });
     load();
-    const id = setInterval(load, 60_000);
+    // Background tabs don't poll (Xweather bills per call); the next visible tick catches up.
+    const id = setInterval(() => !document.hidden && load(), 60_000);
     return () => {
       ctrl.abort();
       clearInterval(id);
@@ -142,7 +144,8 @@ export function useSatelliteLightning() {
           if (!ctrl.signal.aborted) setSat({ available: false, reason: "unreachable" });
         });
     load();
-    const id = setInterval(load, 60_000);
+    // Background tabs don't poll (Xweather bills per call); the next visible tick catches up.
+    const id = setInterval(() => !document.hidden && load(), 60_000);
     return () => {
       ctrl.abort();
       clearInterval(id);
@@ -156,18 +159,28 @@ export function useAuroraFeed() {
   const setAurora = useAppStore((s) => s.setAurora);
   useEffect(() => {
     const ctrl = new AbortController();
-    const load = () =>
+    let last = 0;
+    const load = () => {
+      last = Date.now();
       fetch("/api/aurora", { signal: ctrl.signal })
         .then((r) => r.json() as Promise<AuroraData>)
-        .then(setAurora)
+        .then((d) => {
+          // A failed refresh keeps the last good forecast on the globe rather than blanking it.
+          if (d.available || !useAppStore.getState().aurora?.available) setAurora(d);
+        })
         .catch(() => {
           if (!ctrl.signal.aborted && !useAppStore.getState().aurora?.available) setAurora({ available: false, reason: "unreachable" });
         });
+    };
     load();
-    const id = setInterval(load, 5 * 60_000);
+    // Every 5 minutes while the tab is visible; straight away on coming back to a stale one.
+    const id = setInterval(() => !document.hidden && load(), 5 * 60_000);
+    const onShow = () => !document.hidden && Date.now() - last > 5 * 60_000 && load();
+    document.addEventListener("visibilitychange", onShow);
     return () => {
       ctrl.abort();
       clearInterval(id);
+      document.removeEventListener("visibilitychange", onShow);
     };
   }, [setAurora]);
 }

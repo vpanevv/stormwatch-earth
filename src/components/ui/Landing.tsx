@@ -229,6 +229,10 @@ function LandingView() {
               <a href="/lightning" className="transition-colors hover:text-accent">
                 Lightning by city
               </a>
+              <Divider />
+              <a href="/aurora" className="transition-colors hover:text-aurora">
+                Aurora tonight
+              </a>
             </span>
           </Brand>
           <InstagramFollow className="mt-2.5 sm:mt-3" />

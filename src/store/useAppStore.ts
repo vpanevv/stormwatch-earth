@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import type { AppConfig, AuroraData, LatLon, LiveLightning, Place, RadarIndex, StormCell, WeatherBundle } from "@/types/weather";
 
-export type LayerId = "aurora" | "clouds" | "rain" | "snow" | "lightning" | "storms" | "temperature" | "wind" | "nightPhoto";
+export type LayerId = "aurora" | "clouds" | "rain" | "snow" | "lightning" | "storms" | "temperature" | "wind";
 export type LightningWindow = "15m" | "1h" | "24h";
 export type Speed = 1 | 5 | 10;
 
@@ -62,6 +62,8 @@ type State = {
   entered: boolean;
   configReady: boolean;
   shareOpen: boolean;
+  /** The NASA night photo popup. */
+  nightOpen: boolean;
   aboutOpen: boolean;
   /** Live strikes around the selected place (Xweather); null until the first answer. */
   liveLightning: LiveLightning | null;
@@ -105,6 +107,7 @@ type Actions = {
   /** Back to the intro screen (the wordmark link); the place is kept for "↺ last place". */
   leave: () => void;
   setShareOpen: (b: boolean) => void;
+  setNightOpen: (b: boolean) => void;
   setAboutOpen: (b: boolean) => void;
   setLiveLightning: (l: LiveLightning | null) => void;
   setAurora: (a: AuroraData | null) => void;
@@ -120,7 +123,7 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
   fly: null,
   hover: null,
   cameraAltitudeKm: 0,
-  layers: { aurora: true, clouds: true, rain: true, snow: true, lightning: true, storms: false, temperature: false, wind: false, nightPhoto: false },
+  layers: { aurora: true, clouds: true, rain: true, snow: true, lightning: true, storms: false, temperature: false, wind: false },
   lightningWindow: "1h",
   live: true,
   playing: false,
@@ -138,6 +141,7 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
   entered: false,
   configReady: false,
   shareOpen: false,
+  nightOpen: false,
   aboutOpen: false,
   liveLightning: null,
   aurora: null,
@@ -201,8 +205,9 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
   setSheetOpen: (sheetOpen) => set({ sheetOpen }),
   setGlobeReady: () => set({ globeReady: true }),
   enter: () => set({ entered: true }),
-  leave: () => set({ entered: false, pin: null, shareOpen: false, aboutOpen: false, sheetOpen: false }),
+  leave: () => set({ entered: false, pin: null, shareOpen: false, nightOpen: false, aboutOpen: false, sheetOpen: false }),
   setShareOpen: (shareOpen) => set({ shareOpen }),
+  setNightOpen: (nightOpen) => set({ nightOpen }),
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
   setLiveLightning: (liveLightning) => set({ liveLightning }),
   setAurora: (aurora) => set({ aurora }),

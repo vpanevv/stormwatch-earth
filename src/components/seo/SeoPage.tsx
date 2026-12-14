@@ -61,6 +61,9 @@ export function SeoPage({ crumbs, liveHref = "/", liveLabel = "Open the live glo
           <a href="/lightning" className="hover:text-ink">
             Lightning by city
           </a>
+          <a href="/aurora" className="hover:text-ink">
+            Aurora lights tonight
+          </a>
           <a href="/how-it-works" className="hover:text-ink">
             How it works
           </a>
@@ -68,7 +71,7 @@ export function SeoPage({ crumbs, liveHref = "/", liveLabel = "Open the live glo
             Open source ↗
           </a>
           <span className="text-faint">
-            {SITE_NAME} · Lightning data: NASA LIS/OTD, NOAA GOES, Xweather
+            {SITE_NAME} · Lightning: NASA LIS/OTD, NOAA GOES, Xweather · Aurora: NOAA SWPC
           </span>
         </div>
       </footer>

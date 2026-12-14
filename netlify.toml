@@ -5,3 +5,20 @@
   to = "https://stormwatch.earth/:splat"
   status = 301
   force = true
+
+# Static files are served by Netlify's CDN, which doesn't apply next.config's headers() to them: without these the
+# globe's 4 MB of textures are re-checked on every visit. Town tiles live under a versioned path, so never change.
+[[headers]]
+  for = "/textures/*"
+  [headers.values]
+    Cache-Control = "public, max-age=2592000, stale-while-revalidate=604800"
+
+[[headers]]
+  for = "/places/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/brand/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=604800"

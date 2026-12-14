@@ -3,7 +3,7 @@
 import type { Place, WeatherBundle } from "@/types/weather";
 import { codeGlyph, describeCode } from "@/lib/weatherCodes";
 import { compass, formatLat, formatLon } from "@/lib/geo";
-import { fmtDate, fmtDay, fmtTime } from "@/lib/format";
+import { fmtDate, fmtDay, fmtTime, slugify } from "@/lib/format";
 import { nextSunEvent } from "@/lib/sun";
 import { litLabel, moonInSky, moonPhase, moonSvg } from "@/lib/moon";
 import { fetchMoon, phaseLabel } from "@/lib/moonClient";
@@ -479,8 +479,7 @@ export function shareText(place: Place, w: WeatherBundle, moonLit?: number, auro
 }
 
 export function cardFileName(place: Place) {
-  const slug = place.name.toLowerCase().normalize("NFD").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || "place";
-  return `stormwatch-${slug}-${new Date().toISOString().slice(0, 10)}.png`;
+  return `stormwatch-${slugify(place.name)}-${new Date().toISOString().slice(0, 10)}.png`;
 }
 
 /** Width of tracked (letter-spaced) text as `tracked` draws it. */

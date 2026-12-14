@@ -73,8 +73,6 @@ uniform sampler2D uCtxMap;
 uniform vec4 uCtxUv;     // centre u, centre v, width u, height v
 uniform float uCtxOn;
 uniform float uCtxLod;
-uniform sampler2D uDnb;
-uniform float uDnbOn;
 uniform float uDayLod;
 varying vec2 vUv;
 varying vec3 vN;
@@ -189,13 +187,6 @@ void main() {
   vec3 col = mix(night, day, dayMix);
   col += vec3(1.0, 0.5, 0.25) * gauss((NdL + 0.035) / 0.05) * 0.004;
 
-  // ── NASA's night photo (VIIRS Day/Night Band, last night): the whole planet as the satellite saw it in the dark,
-  // city lights, moonlit cloud, fires, ships, aurora. Monochrome at-sensor radiance, given a faint cool tint.
-  if (uDnbOn > 0.001) {
-    float r = luma(texture2D(uDnb, vUv).rgb);
-    vec3 photo = vec3(0.8, 0.88, 1.0) * pow(r, 1.6) * 1.15 + vec3(1.0, 0.78, 0.5) * pow(smoothstep(0.45, 1.0, r), 2.0) * 0.8;
-    col = mix(col, photo + vec3(0.0035, 0.0045, 0.006), uDnbOn);
-  }
 
   // Tone-map here (linear in, linear out); sRGB encoding happens once at output.
   gl_FragColor = vec4(acesFilm(col * 0.95), 1.0);
@@ -250,29 +241,7 @@ function loadBitmapTexture(url: string): Promise<THREE.Texture> {
 const whenIdle = (timeout: number) =>
   new Promise<void>((r) => ("requestIdleCallback" in window ? window.requestIdleCallback(() => r(), { timeout }) : setTimeout(r, 200)));
 
-/**
- * NASA GIBS: last night's global VIIRS Day/Night Band mosaic (the most recent complete UTC day), from NOAA-20, else
- * NOAA-21. Equirectangular, the same layout as the day map.
- */
-function nightPhotoUrl(sat: "NOAA20" | "NOAA21", px: number) {
-  const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-  const q = new URLSearchParams({
-    SERVICE: "WMS",
-    REQUEST: "GetMap",
-    VERSION: "1.3.0",
-    LAYERS: `VIIRS_${sat}_DayNightBand_At_Sensor_Radiance`,
-    STYLES: "",
-    FORMAT: "image/jpeg",
-    CRS: "EPSG:4326",
-    BBOX: "-90,-180,90,180",
-    WIDTH: String(px),
-    HEIGHT: String(px / 2),
-    TIME: day,
-  });
-  return `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?${q}`;
-}
-
-export function Earth({ cloudShadow, snow, nightPhoto }: { cloudShadow: number; snow: boolean; nightPhoto: boolean }) {
+export function Earth({ cloudShadow, snow }: { cloudShadow: number; snow: boolean }) {
   const gl = useThree((s) => s.gl);
   const [day, night, clouds, data, topo] = useTexture([
     TEXTURES.day,
@@ -318,8 +287,6 @@ export function Earth({ cloudShadow, snow, nightPhoto }: { cloudShadow: number; 
         uCtxOn: { value: 0 },
         uCtxLod: { value: 7 },
         uDayLod: { value: Math.log2(TONE_KM / (40075 / 4096)) },
-        uDnb: { value: empty },
-        uDnbOn: shared.uNightPhoto,
       },
       toneMapped: false,
     });
@@ -331,12 +298,13 @@ export function Earth({ cloudShadow, snow, nightPhoto }: { cloudShadow: number; 
   const hdRequested = useRef(false);
   const hdUpload = useRef<{ src: THREE.Texture; dst: THREE.DataTexture; y: number } | null>(null);
   const mountedRef = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Set again on mount: React's dev double-mount runs the cleanup once, which would leave it false for good.
+    mountedRef.current = true;
+    return () => {
       mountedRef.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   useEffect(() => {
     if (!entered || hdRequested.current) return;
     const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
@@ -363,27 +331,6 @@ export function Earth({ cloudShadow, snow, nightPhoto }: { cloudShadow: number; 
       hdUpload.current = { src: t, dst, y: 0 };
     })();
   }, [entered, gl, material, day]);
-
-  // The night photo, fetched the first time the layer is switched on.
-  const dnbState = useRef<"idle" | "loading" | "ready">("idle");
-  useEffect(() => {
-    if (!nightPhoto || dnbState.current !== "idle") return;
-    dnbState.current = "loading";
-    const px = window.innerWidth < 768 || gl.capabilities.maxTextureSize < 4096 ? 2048 : 4096;
-    loadBitmapTexture(nightPhotoUrl("NOAA20", px))
-      .catch(() => loadBitmapTexture(nightPhotoUrl("NOAA21", px)))
-      .then(
-        (t) => {
-          t.colorSpace = THREE.SRGBColorSpace;
-          t.anisotropy = Math.min(16, gl.capabilities.getMaxAnisotropy());
-          material.uniforms.uDnb.value = t;
-          dnbState.current = "ready";
-        },
-        () => {
-          dnbState.current = "idle";
-        },
-      );
-  }, [nightPhoto, gl, material]);
 
   // HD regional patch around the selected place.
   useEffect(() => {
@@ -431,8 +378,6 @@ export function Earth({ cloudShadow, snow, nightPhoto }: { cloudShadow: number; 
       }
     }
     const k = Math.min(1, dt * 2.5);
-    const dnb = nightPhoto && dnbState.current === "ready" ? 1 : 0;
-    shared.uNightPhoto.value += (dnb - shared.uNightPhoto.value) * Math.min(1, dt * 1.6);
     u.uCloudShadow.value += (cloudShadow - u.uCloudShadow.value) * k;
     u.uSnow.value += ((snow ? 1 : 0) - u.uSnow.value) * k;
     // Fade out fast before a swap, fade in slowly once the new patch is bound.

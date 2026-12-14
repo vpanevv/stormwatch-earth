@@ -68,7 +68,7 @@ export default function GlobeCanvas({
       <Stars radius={150} depth={80} count={9000} factor={3.4} saturation={0.15} fade speed={0.2} />
       <Sun />
       <Suspense fallback={null}>
-        <Earth cloudShadow={layers.clouds ? 1 : 0} snow={layers.snow} nightPhoto={layers.nightPhoto} />
+        <Earth cloudShadow={layers.clouds ? 1 : 0} snow={layers.snow} />
         <TemperatureLayer enabled={layers.temperature} />
         <PrecipitationLayer enabled={layers.rain} />
         <SnowfallLayer enabled={layers.snow} />

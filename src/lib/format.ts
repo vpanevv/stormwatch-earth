@@ -44,3 +44,17 @@ export function fmtKm(km: number) {
 export function fmtInt(n: number) {
   return Math.round(n).toLocaleString("en-US");
 }
+
+/** A file-name-safe slug: "Tromsø" → "tromso", "Kraków" → "krakow" (letters NFD can't split are spelled out). */
+const FOLD: Record<string, string> = { ø: "o", æ: "ae", œ: "oe", ß: "ss", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" };
+export function slugify(s: string, fallback = "place") {
+  return (
+    s
+      .toLowerCase()
+      .replace(/[øæœßłđðþı]/g, (c) => FOLD[c])
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || fallback
+  );
+}

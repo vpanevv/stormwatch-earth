@@ -18,8 +18,6 @@ export const shared = {
   uOrbitFade: { value: 1 },
   /** Timeline hours relative to now (≤ 0). Drives procedural fields during playback. */
   uSimHours: { value: 0 },
-  /** 0…1 while the NASA night photo covers the globe: the aurora then glows on the day side too. */
-  uNightPhoto: { value: 0 },
 };
 
 export const RENDER_ORDER = {

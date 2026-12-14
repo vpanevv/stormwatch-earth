@@ -178,7 +178,7 @@ function AboutView({ onClose }: { onClose: () => void }) {
                   ["Snow cover and snowfall away from radar", "The same climate model", "model"],
                   ["The aurora: where the northern lights are now, the Kp index and its 3-day forecast", "NOAA Space Weather Prediction Center (OVATION model, planetary K-index)", "live"],
                   ["\u201cCan I see it?\u201d for a place", "Worked out here from NOAA's forecast, the place's geomagnetic latitude, its dark hours, Open-Meteo's cloud forecast and the Moon", "model"],
-                  ["Night photo layer, and the photo on an aurora share card", "NASA GIBS: last night's VIIRS Day/Night Band from NOAA-20 / NOAA-21", "live"],
+                  ["Night photo popup, and the photo on an aurora share card", "NASA GIBS: last night's VIIRS Day/Night Band from NOAA-20 / NOAA-21", "live"],
                   ["Lightning strike counts: the landing number, each place, each pin", "Xweather (Vaisala's global network); the storm found with NOAA's GOES satellites and Open-Meteo", "live"],
                   ["Lightning flashes over the Americas, the last 5 minutes", "NOAA GOES-19 and GOES-18 Geostationary Lightning Mappers", "live"],
                   ["Lightning strikes worldwide (the landing's \u201cworldwide\u201d number)", "Estimated from NASA's LIS/OTD satellite record: ~44 flashes a second, by season and time of day", "model"],
@@ -200,7 +200,7 @@ function AboutView({ onClose }: { onClose: () => void }) {
                   ["Lightning", "Each strike flashes, then ages from white through orange to deep red until it leaves the 15-minute, 1-hour or 24-hour window."],
                   ["Storms", "Rotating rings mark storm cells. Severe ones get spiral arms, and the dashed line is their next two hours of track."],
                   ["Aurora", "The green curtains are the northern lights where NOAA's OVATION model puts them right now, brighter where the chance is higher, violet and red at the top in strong storms. They glow on the night side; by day only a faint trace shows where the oval is."],
-                  ["Night photo", "Switches the globe to NASA's photo of the whole planet from last night: city lights, moonlit cloud, fires, ships, and sometimes the aurora itself."],
+                  ["Night photo", "Opens NASA's photo of last night from orbit, around your place, over the Arctic or the whole Earth: city lights, moonlit cloud, fires, ships, and sometimes the aurora itself. Step back night by night and download it."],
                   ["The marker", "The orange lock is your place. Close up, a sharper NASA image is blended in around it."],
                 ]}
               />

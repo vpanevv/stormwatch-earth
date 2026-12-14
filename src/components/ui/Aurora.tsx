@@ -4,7 +4,8 @@ import { motion } from "framer-motion";
 import type { KpPoint, Place } from "@/types/weather";
 import { bestSpot, kpLevel, levelColor, nearbyAurora, peakChance, reachFor, upcomingKp, type AuroraLive, type AuroraOutlook } from "@/lib/aurora";
 import { fmtDay, fmtTime } from "@/lib/format";
-import { IconAurora } from "./icons";
+import { IconAurora, IconNightPhoto } from "./icons";
+import { useAppStore } from "@/store/useAppStore";
 import { SectionHeader, SourceBadge } from "./primitives";
 
 /**
@@ -233,7 +234,27 @@ export function AuroraSection({ a, o, offsetSec, index }: { a: AuroraLive | null
         </div>
         <KpStrip a={a} offsetSec={offsetSec} need={o.need.horizon} />
       </div>
+      <NightPhotoLink />
     </section>
+  );
+}
+
+/** Opens last night's photo from orbit (NASA VIIRS): the aurora's own footprint, when it was out. */
+function NightPhotoLink() {
+  const open = useAppStore((s) => s.setNightOpen);
+  return (
+    <button
+      onClick={() => open(true)}
+      aria-haspopup="dialog"
+      className="group mt-4 flex w-full items-center gap-3 border border-line px-3 py-2.5 text-left transition-colors hover:border-white/30"
+    >
+      <IconNightPhoto width={18} height={18} className="shrink-0 text-accent" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[12.5px] text-ink">Last night from space</span>
+        <span className="block font-mono text-[9.5px] uppercase tracking-[0.14em] text-mute">NASA VIIRS night photo · download</span>
+      </span>
+      <span aria-hidden className="text-mute transition-colors group-hover:text-ink">↗</span>
+    </button>
   );
 }
 

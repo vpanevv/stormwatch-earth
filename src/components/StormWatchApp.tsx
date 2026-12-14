@@ -20,6 +20,7 @@ import { IconClose, IconPanel } from "./ui/icons";
 import { MarkerLabel } from "./ui/MarkerLabel";
 import { PinCard } from "./ui/PinCard";
 import { ShareDialog } from "./ui/ShareDialog";
+import { NightPhotoDialog } from "./ui/NightPhotoDialog";
 
 // WebGL never renders on the server; the globe bundle loads after first paint.
 const GlobeCanvas = dynamic(() => import("./globe/GlobeCanvas"), { ssr: false });
@@ -56,7 +57,9 @@ function usePersistedPlace() {
           lat: q[0],
           lon: q[1],
         };
-        useAppStore.getState().select(place, { fly: false });
+        // A shared forecast opens straight on that place, not on the intro screen.
+        useAppStore.getState().select(place);
+        useAppStore.getState().enter();
         window.history.replaceState(null, "", window.location.pathname);
         return subscribePersist();
       }
@@ -212,6 +215,7 @@ export function StormWatchApp() {
         ))}
       <Landing />
       <ShareDialog />
+      <NightPhotoDialog />
       <AboutDialog />
     </main>
   );

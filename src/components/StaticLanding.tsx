@@ -21,6 +21,10 @@ export function StaticLanding() {
             Lightning by city
           </a>
           <span aria-hidden className="h-3.5 w-px bg-white/30" />
+          <a href="/aurora" className="hover:text-accent">
+            Aurora tonight
+          </a>
+          <span aria-hidden className="h-3.5 w-px bg-white/30" />
           <a href={REPO_URL} rel="noopener" className="hover:text-accent">
             Open source ↗
           </a>
@@ -32,8 +36,8 @@ export function StaticLanding() {
           Every storm, watched <span className="font-serif font-normal italic tracking-normal text-accent">live</span> from orbit.
         </h1>
         <p className="mt-6 max-w-[620px] font-display text-[17px] leading-relaxed text-[#c4cbd3] lg:text-[20px]">
-          Enter any place on Earth. Watch live lightning strikes, weather radar, clouds and snow on a real-time 3D Earth,
-          and get a free 48-hour and 7-day forecast for any city. No sign-up.
+          Enter any place on Earth. Watch live lightning strikes, weather radar, the aurora lights, clouds and snow on a
+          real-time 3D Earth, and get a free 48-hour and 7-day forecast for any city. No sign-up.
         </p>
         <h2 className="mt-10 font-mono text-[12px] uppercase tracking-[0.16em] text-mute">What you can do</h2>
         <ul className="mt-3 space-y-2 text-[15px] leading-relaxed text-[#c4cbd3]">
