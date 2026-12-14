@@ -131,14 +131,14 @@ export function CameraRig({
     cam.updateProjectionMatrix();
   }, [camera, size.width, size.height, sidebarOffset, bottomOffset, topOffset, entered, band]);
 
-  // Diameter ≈ 72% of the height on wide screens; on phones as big as fits whole in the clear band (≤ 80% of
-  // the width), with a little air above and below.
+  // Diameter ≈ 72% of the height on wide screens; on phones nearly as big as the band between the header and the
+  // headline's first line (≤ 84% of the width).
   const landingDistance = () => {
     const wide = size.width >= 1024;
     const radiusPx = wide
       ? Math.min(0.34 * size.height, 0.2 * size.width)
       : band
-        ? Math.max(60, Math.min(0.4 * size.width, 0.42 * (band.bottom - band.top)))
+        ? Math.max(60, Math.min(0.42 * size.width, 0.47 * (band.bottom - band.top)))
         : 0.34 * size.width;
     // A near sphere's silhouette is a little wider than this pinhole estimate; the + 0.15 pulls back to cover it.
     return THREE.MathUtils.clamp(size.height / 2 / (HALF_FOV_TAN * radiusPx) + 0.15, 3.6, LANDING_MAX_DIST);

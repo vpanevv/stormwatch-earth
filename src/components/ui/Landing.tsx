@@ -134,7 +134,11 @@ function LandingView() {
     const measure = () => {
       if (!phone.matches) return useAppStore.getState().setLandingBand(null);
       const top = Math.round(header.getBoundingClientRect().bottom + 6);
-      const bottom = Math.round(hero.getBoundingClientRect().top - 6);
+      // The planet may sink behind the headline's first two lines (it has a shadow to stay readable): a bigger globe on
+      // short phone screens, where the gap between header and copy alone leaves only a marble.
+      const h1 = hero.querySelector("h1")?.getBoundingClientRect();
+      const sink = h1 ? Math.min(110, h1.height * 0.72) : 0;
+      const bottom = Math.round(hero.getBoundingClientRect().top - 6 + sink);
       useAppStore.getState().setLandingBand({ top, bottom: Math.max(top + 80, bottom) });
     };
     measure();
@@ -260,7 +264,7 @@ function LandingView() {
           <span className="whitespace-pre">{kicker}</span>
         </div>
 
-        <h1 className="font-display text-[clamp(34px,min(8.4vw,11.5vh),120px)] sm:mt-6 font-semibold leading-[0.9] tracking-[-0.01em] text-[#ece8e0] [font-stretch:78%] lg:mt-[3.4vh] [@media(min-width:1024px)_and_(max-height:800px)]:mt-0">
+        <h1 className="font-display text-[clamp(34px,min(8.4vw,11.5vh),120px)] sm:mt-6 font-semibold leading-[0.9] tracking-[-0.01em] text-[#ece8e0] [font-stretch:78%] [text-shadow:0_2px_22px_rgba(2,3,6,0.95),0_0_6px_rgba(2,3,6,0.8)] lg:[text-shadow:none] lg:mt-[3.4vh] [@media(min-width:1024px)_and_(max-height:800px)]:mt-0">
           {lines.map((line, i) => (
             <span key={i} className="block overflow-hidden pb-[0.06em]">
               <motion.span
