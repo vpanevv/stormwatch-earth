@@ -10,6 +10,7 @@ export function InstagramFollow({ className = "" }: { className?: string }) {
       <span>Give an orbit follow on Instagram</span>
       <a
         href={INSTAGRAM_URL}
+        data-umami-event="Instagram"
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`StormWatch on Instagram, ${INSTAGRAM_HANDLE} (opens in a new tab)`}

@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { track } from "@/lib/track";
 import type { AppConfig, AuroraData, LatLon, LiveLightning, Place, RadarIndex, StormCell, WeatherBundle } from "@/types/weather";
 
 export type LayerId = "aurora" | "clouds" | "rain" | "snow" | "lightning" | "storms" | "temperature" | "wind";
@@ -212,12 +213,21 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
   setGeolocating: (geolocating) => set({ geolocating }),
   setSheetOpen: (sheetOpen) => set({ sheetOpen }),
   setGlobeReady: () => set({ globeReady: true }),
-  enter: () => set({ entered: true }),
+  enter: () => {
+    if (!get().entered) track("Enter globe");
+    set({ entered: true });
+  },
   leave: () => set({ entered: false, pin: null, shareOpen: false, nightOpen: false, spacePhoto: null, aboutOpen: false, sheetOpen: false }),
   setShareOpen: (shareOpen) => set({ shareOpen }),
-  setNightOpen: (nightOpen, time) => set(time ? { nightOpen, photoTime: time } : { nightOpen }),
+  setNightOpen: (nightOpen, time) => {
+    if (nightOpen && !get().nightOpen) track("Photo from orbit", { time: time ?? get().photoTime });
+    set(time ? { nightOpen, photoTime: time } : { nightOpen });
+  },
   setPhotoTime: (photoTime) => set({ photoTime }),
-  setSpacePhoto: (spacePhoto) => set({ spacePhoto }),
+  setSpacePhoto: (spacePhoto) => {
+    if (spacePhoto !== null && get().spacePhoto === null) track("ISS aurora photos");
+    set({ spacePhoto });
+  },
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
   setLiveLightning: (liveLightning) => set({ liveLightning }),
   setAurora: (aurora) => set({ aurora }),

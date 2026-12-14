@@ -3,6 +3,7 @@
 import type { LatLon, Place } from "@/types/weather";
 import { useAppStore } from "@/store/useAppStore";
 import { formatLat, formatLon } from "@/lib/geo";
+import { track } from "@/lib/track";
 
 /** Camera distance (in Earth radii from the centre) that frames each kind of place. */
 export const FRAME_DISTANCE: Record<Place["kind"], number> = {
@@ -15,12 +16,14 @@ export const FRAME_DISTANCE: Record<Place["kind"], number> = {
 };
 
 export function selectPlace(p: Place) {
+  track("Open place", { kind: p.kind });
   useAppStore.getState().select(p, { distance: FRAME_DISTANCE[p.kind] });
 }
 
 /** Select a raw coordinate immediately, then upgrade its label via reverse geocoding. */
 export async function selectCoordinates(p: LatLon, opts?: { distance?: number; kind?: "coords" | "device" }) {
   const kind = opts?.kind ?? "coords";
+  track("Open place", { kind });
   const id = `${kind}-${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
   const place: Place = {
     id,

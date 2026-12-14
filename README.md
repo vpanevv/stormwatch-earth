@@ -130,7 +130,7 @@ the rendering pipeline.
 
 ## Privacy
 
-- **No accounts, no analytics, no cookies.** Your last place is kept in your own browser's local storage.
+- **No accounts, no cookies, no personal tracking.** Visits are counted anonymously with [Umami](https://umami.is) (cookieless, no personal data). Your last place is kept in your own browser's local storage.
 - **Places go to the providers.** A forecast or a name lookup sends the place's coordinates, or your search, through
   this app's server to Open-Meteo, Xweather, Nominatim or Photon. Radar, map and satellite tiles load straight from RainViewer,
   OpenStreetMap and NASA.

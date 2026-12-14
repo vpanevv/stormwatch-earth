@@ -185,7 +185,8 @@ export default function HowItWorks() {
 
         <H2>Privacy</H2>
         <p className="mt-4">
-          No accounts, no analytics, no cookies. Your last place is kept in your own browser. A forecast or name lookup
+          No accounts, no cookies, no personal tracking. Visits are counted anonymously with Umami, which stores no
+          personal data and never sees the places you look up. Your last place is kept in your own browser. A forecast or name lookup
           sends that place&apos;s coordinates through StormWatch&apos;s server to the weather providers above; your location
           is only used when you ask for it.
         </p>

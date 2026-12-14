@@ -75,6 +75,8 @@ export function SupportPopup({ ready }: { ready: boolean }) {
               href={SUPPORT_URL}
               target="_blank"
               rel="noopener"
+              data-umami-event="Buy me a coffee"
+              data-umami-event-from="popup"
               onClick={() => setOpen(false)}
               className="mt-5 block bg-accent px-4 py-3 font-mono text-[12px] uppercase tracking-[0.2em] text-black transition-opacity hover:opacity-90"
             >

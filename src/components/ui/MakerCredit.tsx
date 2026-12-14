@@ -64,6 +64,8 @@ export function MakerCredit({ className = "" }: { className?: string }) {
           href={SUPPORT_URL}
           target="_blank"
           rel="noopener"
+          data-umami-event="Buy me a coffee"
+          data-umami-event-from="landing"
           data-ask={ask === "short" ? "short" : "full"}
           className={`inline-flex items-baseline gap-1.5 ${pad} ${LINK}`}
         >

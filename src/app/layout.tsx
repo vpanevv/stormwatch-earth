@@ -6,8 +6,9 @@ import { GeistMono as mono } from "geist/font/mono";
 import "@fontsource-variable/instrument-sans/wdth.css";
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
+import Script from "next/script";
 import "./globals.css";
-import { AUTHOR, DESCRIPTION, FEATURES, INSTAGRAM_URL, KEYWORDS, REPO_URL, SHORT_NAME, SITE_NAME, SITE_URL, TITLE } from "@/lib/site";
+import { AUTHOR, DESCRIPTION, FEATURES, INSTAGRAM_URL, KEYWORDS, REPO_URL, SHORT_NAME, SITE_NAME, SITE_URL, TITLE, UMAMI_WEBSITE_ID } from "@/lib/site";
 
 export const metadata: Metadata = {
   // Absolute base for canonical URLs and link previews (og:image must be a full URL for Facebook and LinkedIn).
@@ -98,6 +99,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans font-light">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         {children}
+        {/* Anonymous, cookieless visit counts (Umami Cloud). data-domains: only the live site counts, not localhost or previews. */}
+        <Script src="https://cloud.umami.is/script.js" data-website-id={UMAMI_WEBSITE_ID} data-domains="stormwatch.earth" strategy="afterInteractive" />
       </body>
     </html>
   );

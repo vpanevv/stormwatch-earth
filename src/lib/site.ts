@@ -11,6 +11,8 @@ export const INSTAGRAM_HANDLE = "@stormwatch.earth";
 /** The maker, credited on the landing ("Built by …"), and the Buy Me a Coffee page that keeps StormWatch free. */
 export const MAKER = { handle: "@vladi_panev", url: "https://www.instagram.com/vladi_panev/" };
 export const SUPPORT_URL = "https://buymeacoffee.com/vpanev";
+/** Umami Cloud website id (public: it is in every page). Anonymous, cookieless visit counts. */
+export const UMAMI_WEBSITE_ID = "44c99a46-2be2-4677-99be-bebd20d30d35";
 export const AUTHOR = { name: "vpanevv", url: "https://github.com/vpanevv" };
 
 /** ≤ 60 characters: what people search for, then the brand. */
