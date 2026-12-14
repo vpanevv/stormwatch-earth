@@ -66,7 +66,7 @@ export function Sidebar() {
       <footer className="border-t border-line px-5 py-2.5 font-mono text-[9px] leading-relaxed tracking-[0.06em] text-faint">
         Weather: Open-Meteo{owm ? " · OpenWeather" : ""} · Radar: RainViewer ·
         Geocoding: Open-Meteo, Nominatim, Photon, GeoNames · Map data © OpenStreetMap contributors · Imagery: NASA GIBS · Moon: NASA SVS, USNO · Earth textures ©
-        Solar System Scope (CC BY 4.0), modified · Aurora &amp; Kp: NOAA SWPC · Night photo: NASA VIIRS · Lightning &amp; storm cells simulated
+        Solar System Scope (CC BY 4.0), modified · Aurora &amp; Kp: NOAA SWPC · Night &amp; day photos: NASA VIIRS · Lightning &amp; storm cells simulated
       </footer>
     </div>
   );

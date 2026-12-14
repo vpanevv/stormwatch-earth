@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { DataSource } from "@/types/weather";
 import { type LayerId, type LightningWindow, useAppStore } from "@/store/useAppStore";
-import { IconAurora, IconBolt, IconCloud, IconNightPhoto, IconRain, IconSnow, IconStorm, IconThermo, IconWind } from "./icons";
+import { IconAurora, IconBolt, IconCloud, IconDayPhoto, IconNightPhoto, IconRain, IconSnow, IconStorm, IconThermo, IconWind } from "./icons";
 import { Segmented } from "./primitives";
 
 type Def = { id: LayerId; label: string; Icon: typeof IconCloud };
@@ -68,16 +68,24 @@ export function LayerRail({ scroll = false }: { scroll?: boolean }) {
           </button>
         );
       })}
-      <button
-        onClick={() => openNight(true)}
-        aria-haspopup="dialog"
-        title="Night photo · NASA VIIRS, last night"
-        className="panel flex shrink-0 items-center gap-2 py-1.5 pl-2.5 pr-3 text-mute transition-colors hover:text-ink"
-      >
-        <IconNightPhoto width={16} height={16} />
-        <span className="text-[12px] font-light tracking-wide">Night photo</span>
-        <span aria-hidden className="text-[10px] text-faint">↗</span>
-      </button>
+      {(
+        [
+          { time: "night", label: "Night photo", title: "Night photo · NASA VIIRS, last night", Icon: IconNightPhoto },
+          { time: "day", label: "Day photo", title: "Day photo · NASA VIIRS true colour, today", Icon: IconDayPhoto },
+        ] as const
+      ).map(({ time, label, title, Icon }) => (
+        <button
+          key={time}
+          onClick={() => openNight(true, time)}
+          aria-haspopup="dialog"
+          title={title}
+          className="panel flex shrink-0 items-center gap-2 py-1.5 pl-2.5 pr-3 text-mute transition-colors hover:text-ink"
+        >
+          <Icon width={16} height={16} />
+          <span className="text-[12px] font-light tracking-wide">{label}</span>
+          <span aria-hidden className="text-[10px] text-faint">↗</span>
+        </button>
+      ))}
       <AnimatePresence initial={false}>
         {layers.lightning && (
           <motion.div initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -6 }} className="panel shrink-0">

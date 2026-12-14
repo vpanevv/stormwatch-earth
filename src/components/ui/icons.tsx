@@ -51,6 +51,14 @@ export const IconNightPhoto = (p: SVGProps<SVGSVGElement>) => (
     <path d="M3 21v-3h3v-2h3v5M12 21v-4h3v4M17 21v-2h4v2" />
   </svg>
 );
+/** Day photo: the sun over the curve of the Earth. */
+export const IconDayPhoto = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <circle cx="16.5" cy="7" r="3" />
+    <path d="M16.5 1.5v1.2M16.5 11.3v1.2M11 7h1.2M20.8 7H22M12.6 3.1l.85.85M19.55 10.05l.85.85M20.4 3.1l-.85.85" />
+    <path d="M2 21c3-5.5 8.5-8 15-7.5M2 17c2.2-2.6 5-4.1 8-4.6" />
+  </svg>
+);
 export const IconThermo = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0Z" />
