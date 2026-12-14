@@ -13,6 +13,7 @@ import { KIND_LABEL } from "./SearchPanel";
 import { Brand, Divider } from "./Brand";
 import { InstagramFollow } from "./InstagramFollow";
 import { MakerCredit } from "./MakerCredit";
+import { SupportPopup } from "./SupportPopup";
 import { LightningHero } from "./LiveLightning";
 import { AuroraHero } from "./Aurora";
 import { useAuroraLive } from "@/hooks/useAurora";
@@ -211,6 +212,7 @@ function LandingView() {
       exit={{ opacity: 0, x: -24, filter: "blur(4px)" }}
       transition={{ duration: 0.7, ease }}
     >
+      <SupportPopup ready={globeReady} />
       {/* ink behind the text column on wide screens; on phones the planet has its own band above the copy */}
       <div className="pointer-events-none absolute inset-0 hidden lg:block lg:bg-[linear-gradient(90deg,#020306_30%,rgba(2,3,6,0.75)_45%,transparent_62%)]" />
       <Bezel />
