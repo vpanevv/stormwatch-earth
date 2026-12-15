@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useAppStore } from "@/store/useAppStore";
 import { IconClose, IconDayPhoto, IconNightPhoto } from "./icons";
 import { Segmented } from "./primitives";
+import { SatelliteScan } from "./SatelliteScan";
 import {
   OLDEST_BACK,
   arcticHasDay,
@@ -37,6 +38,9 @@ export function NightPhotoDialog() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
+  const [trying, setTrying] = useState<{ sat: string; day: string } | null>(null);
+  const [reveal, setReveal] = useState(0);
+  const reduce = useReducedMotion();
   const host = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
 
@@ -69,8 +73,13 @@ export function NightPhotoDialog() {
     const ctl = new AbortController();
     setBusy(true);
     setErr("");
-    loadNightShot(view, place, day, ctl.signal, time)
-      .then((s) => !ctl.signal.aborted && setShot(s))
+    setTrying(null);
+    loadNightShot(view, place, day, ctl.signal, time, (sat, d) => !ctl.signal.aborted && setTrying({ sat: satLabel(sat), day: d }))
+      .then((s) => {
+        if (ctl.signal.aborted) return;
+        setShot(s);
+        setReveal((r) => r + 1);
+      })
       .catch(() => {
         if (ctl.signal.aborted) return;
         setShot(null);
@@ -217,7 +226,28 @@ export function NightPhotoDialog() {
               className="relative mx-auto overflow-hidden border border-line bg-black"
               style={{ aspectRatio: String(ratio), width: `min(100%, calc(64svh * ${ratio.toFixed(3)}))` }}
             >
-              <div ref={host} className={`absolute inset-0 transition-opacity duration-300 ${busy || dark ? "opacity-0" : "opacity-100"}`} />
+              <motion.div
+                key={reveal}
+                ref={host}
+                className={`absolute inset-0 ${busy || dark ? "opacity-0" : "opacity-100"}`}
+                initial={reduce || reveal === 0 ? false : { clipPath: "inset(0 0 100% 0)" }}
+                animate={{ clipPath: "inset(0 0 0% 0)" }}
+                transition={{ duration: 1.1, ease: [0.4, 0, 0.6, 1] }}
+              />
+              {/* The scan line that develops the photo as it arrives. */}
+              {reveal > 0 && !reduce && !busy && !dark && (
+                <motion.div
+                  key={`line-${reveal}`}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 h-12 -translate-y-full"
+                  style={{ background: "linear-gradient(to bottom, rgba(255,122,26,0), rgba(255,122,26,0.18))" }}
+                  initial={{ top: "0%", opacity: 1 }}
+                  animate={{ top: "100%", opacity: [1, 1, 0] }}
+                  transition={{ duration: 1.1, ease: [0.4, 0, 0.6, 1], opacity: { times: [0, 0.85, 1], duration: 1.1 } }}
+                >
+                  <span className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[rgba(255,170,110,0.9)] shadow-[0_0_10px_rgba(255,122,26,0.9)]" />
+                </motion.div>
+              )}
               {(busy || !shot || dark) && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
                   {dark ? (
@@ -239,16 +269,19 @@ export function NightPhotoDialog() {
                       )}
                     </>
                   ) : (
-                    <>
-                      <div className="label">Fetching the satellite’s {isDay ? "daytime" : "night"} pass…</div>
-                      <div className="h-px w-40 overflow-hidden bg-white/10">
-                        <motion.div
-                          className="h-px w-1/3 bg-accent"
-                          animate={{ x: ["-100%", "300%"] }}
-                          transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-                        />
-                      </div>
-                    </>
+                    <SatelliteScan
+                      key={`${time}-${view}`}
+                      sat={trying?.sat ?? "NOAA-20"}
+                      time={time}
+                      dayText={dayLabel(trying?.day ?? shown)}
+                      target={
+                        view === "place" && place
+                          ? { kind: "place", name: place.name, lat: place.lat, lon: place.lon }
+                          : view === "arctic"
+                            ? { kind: "arctic", name: "Arctic" }
+                            : { kind: "world", name: "Whole Earth" }
+                      }
+                    />
                   )}
                 </div>
               )}

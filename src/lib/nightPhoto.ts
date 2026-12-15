@@ -350,7 +350,15 @@ const cache = new Map<string, Promise<NightShot>>();
  * published, else yesterday's (the whole Earth starts from yesterday: today's is never complete). With a `day`, the
  * better of the two satellites.
  */
-export function loadNightShot(view: NightView, place: Place | null, day: string | null, signal?: AbortSignal, time: PhotoTime = "night"): Promise<NightShot> {
+export function loadNightShot(
+  view: NightView,
+  place: Place | null,
+  day: string | null,
+  signal?: AbortSignal,
+  time: PhotoTime = "night",
+  /** Told which satellite and day is being fetched, for the loading screen. */
+  onTry?: (sat: NightSat, day: string) => void,
+): Promise<NightShot> {
   const small = window.innerWidth < 768 || (navigator.hardwareConcurrency ?? 8) <= 4;
   const f = frameFor(view, place, small, time);
   const placeKey = view === "place" && place ? `${place.lat.toFixed(2)},${place.lon.toFixed(2)}` : "";
@@ -371,6 +379,7 @@ export function loadNightShot(view: NightView, place: Place | null, day: string 
     for (const d of days) {
       for (const sat of SATS) {
         signal?.throwIfAborted();
+        onTry?.(sat, d);
         try {
           const { canvas, gaps } = develop(await fetchBitmap(f.url(sat, d), signal), f);
           if (!best || gaps < best.gaps - 0.01) best = { canvas, time, day: d, sat, gaps, worldview: f.worldview(sat, d), title: f.title };
