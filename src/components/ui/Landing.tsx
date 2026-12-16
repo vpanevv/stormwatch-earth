@@ -10,6 +10,7 @@ import { GAZETTEER } from "@/lib/gazetteer";
 import { subsolarPoint } from "@/lib/sun";
 import { IconCrosshair, IconSearch } from "./icons";
 import { KIND_LABEL } from "./SearchPanel";
+import { CitySpaceButton } from "./CityFromSpace";
 import { Brand, Divider } from "./Brand";
 import { InstagramFollow } from "./InstagramFollow";
 import { MakerCredit } from "./MakerCredit";
@@ -371,6 +372,7 @@ function LandingView() {
             )}
           </AnimatePresence>
           {(search.note || locNote) && <div className="mt-2 font-mono text-[11px] text-amber-300/90">{search.note ?? locNote}</div>}
+          <CitySpaceButton className="mt-4 lg:mt-[2.4vh] [@media(min-width:1024px)_and_(max-height:800px)]:lg:mt-3" />
         </motion.div>
 
         {/* phones: the live lightning count, under the search */}

@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import type { KpPoint, Place } from "@/types/weather";
 import { bestSpot, kpLevel, levelColor, nearbyAurora, peakChance, reachFor, upcomingKp, type AuroraLive, type AuroraOutlook } from "@/lib/aurora";
 import { fmtDay, fmtTime } from "@/lib/format";
-import { IconAurora, IconDayPhoto, IconNightPhoto } from "./icons";
+import { IconAurora } from "./icons";
 import { useAppStore } from "@/store/useAppStore";
 import { SectionHeader, SourceBadge } from "./primitives";
 import { AuroraSpaceStrip } from "./AuroraSpace";
@@ -235,37 +235,8 @@ export function AuroraSection({ a, o, offsetSec, index }: { a: AuroraLive | null
         </div>
         <KpStrip a={a} offsetSec={offsetSec} need={o.need.horizon} />
       </div>
-      <NightPhotoLink />
       <AuroraSpaceStrip />
     </section>
-  );
-}
-
-/** Opens NASA's VIIRS photo of the place from orbit: last night (the aurora's own footprint, when it was out) or today. */
-function NightPhotoLink() {
-  const open = useAppStore((s) => s.setNightOpen);
-  const links = [
-    { time: "night", title: "Last night from space", sub: "NASA VIIRS night photo", Icon: IconNightPhoto },
-    { time: "day", title: "Today from space", sub: "NASA VIIRS true colour", Icon: IconDayPhoto },
-  ] as const;
-  return (
-    <div className="mt-4 grid grid-cols-2 gap-2">
-      {links.map(({ time, title, sub, Icon }) => (
-        <button
-          key={time}
-          onClick={() => open(true, time)}
-          aria-haspopup="dialog"
-          className="group flex min-w-0 items-center gap-2.5 border border-line px-3 py-2.5 text-left transition-colors hover:border-white/30"
-        >
-          <Icon width={18} height={18} className="shrink-0 text-accent" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[12.5px] text-ink">{title}</span>
-            <span className="block truncate font-mono text-[9px] uppercase tracking-[0.12em] text-mute">{sub}</span>
-          </span>
-          <span aria-hidden className="text-mute transition-colors group-hover:text-ink">↗</span>
-        </button>
-      ))}
-    </div>
   );
 }
 

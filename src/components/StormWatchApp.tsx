@@ -22,6 +22,7 @@ import { PinCard } from "./ui/PinCard";
 import { ShareDialog } from "./ui/ShareDialog";
 import { NightPhotoDialog } from "./ui/NightPhotoDialog";
 import { AuroraSpaceDialog } from "./ui/AuroraSpace";
+import { CitySpaceDialog } from "./ui/CityFromSpace";
 
 // WebGL never renders on the server; the globe bundle loads after first paint.
 const GlobeCanvas = dynamic(() => import("./globe/GlobeCanvas"), { ssr: false });
@@ -218,6 +219,7 @@ export function StormWatchApp() {
       <ShareDialog />
       <NightPhotoDialog />
       <AuroraSpaceDialog />
+      <CitySpaceDialog />
       <AboutDialog />
     </main>
   );

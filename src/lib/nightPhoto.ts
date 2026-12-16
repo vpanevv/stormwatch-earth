@@ -27,7 +27,18 @@ export type NightShot = {
   /** NASA Worldview, same view, for exploring further. */
   worldview: string;
   title: string;
+  /** How to fetch any part of this photo again, sharper, when it is zoomed into. */
+  zoom: Zoomable;
 };
+
+/**
+ * A photo's map geometry. "box": the output is the bounding box in the CRS as is. "rot": a polar view turned north-up,
+ * centred on (cx, cy) metres, halfW × halfH metres, turned clockwise by `turn`.
+ */
+type Geom =
+  | { kind: "box"; crs: "EPSG:4326" | "EPSG:3413"; bbox: [number, number, number, number] }
+  | { kind: "rot"; cx: number; cy: number; halfW: number; halfH: number; turn: number };
+export type Zoomable = { base: string; layer: (sat: NightSat) => string; look: Look; geom: Geom; kmTall: number };
 
 const WMS = {
   geo: "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
@@ -120,6 +131,7 @@ type Frame = {
   look: Look;
   worldview: (sat: NightSat, day: string) => string;
   title: string;
+  zoom: Zoomable;
 };
 
 function wms(base: string, layer: string, crs: string, bbox: number[], w: number, h: number, day: string) {
@@ -164,11 +176,12 @@ function frameFor(view: NightView, place: Place | null, small: boolean, time: Ph
       look: day ? "true" : "lights",
       worldview: (sat, d) => worldviewUrl([w, s, e, n], layer(sat), d),
       title: "The whole Earth",
+      zoom: { base: WMS.geo, layer, look: day ? "true" : "lights", geom: { kind: "box", crs: "EPSG:4326", bbox: [s, w, n, e] }, kmTall: (n - s) * 111.2 },
     };
   }
   if (view === "arctic") {
     const out = S.arctic;
-    const b = [-ARCTIC_HALF_M, -ARCTIC_HALF_M, ARCTIC_HALF_M, ARCTIC_HALF_M];
+    const b: [number, number, number, number] = [-ARCTIC_HALF_M, -ARCTIC_HALF_M, ARCTIC_HALF_M, ARCTIC_HALF_M];
     // At night the radiance, not the enhanced band: one brightness scale for every swath, so the oval shows as a ring.
     const layer = day ? LAYER.day : LAYER.lights;
     return {
@@ -179,6 +192,7 @@ function frameFor(view: NightView, place: Place | null, small: boolean, time: Ph
       look: day ? "true" : "oval",
       worldview: (sat, d) => worldviewUrl(b, layer(sat), d, true),
       title: "The Arctic",
+      zoom: { base: WMS.arctic, layer, look: day ? "true" : "oval", geom: { kind: "box", crs: "EPSG:3413", bbox: b }, kmTall: (2 * ARCTIC_HALF_M) / 1000 },
     };
   }
   const p = place!;
@@ -202,6 +216,7 @@ function frameFor(view: NightView, place: Place | null, small: boolean, time: Ph
       look: day ? "true" : "moonlit",
       worldview: (sat, d) => worldviewUrl([x - halfH * aspect, y - halfH, x + halfH * aspect, y + halfH], layer(sat), d, true),
       title: p.name,
+      zoom: { base: WMS.arctic, layer, look: day ? "true" : "moonlit", geom: { kind: "rot", cx: x, cy: y, halfW: halfH * aspect, halfH, turn }, kmTall: 2 * halfKm },
     };
   }
   // Plate carrée around the place, widened by 1/cos(lat) so the middle isn't stretched.
@@ -220,7 +235,85 @@ function frameFor(view: NightView, place: Place | null, small: boolean, time: Ph
     look: day ? "true" : "lights",
     worldview: (sat, d) => worldviewUrl([w, s, e, n], layer(sat), d),
     title: p.name,
+    zoom: { base: WMS.geo, layer, look: day ? "true" : "lights", geom: { kind: "box", crs: "EPSG:4326", bbox: [s, w, n, e] }, kmTall: 2 * halfKm },
   };
+}
+
+// ── Zoom ────────────────────────────────────────────────────────────────────────────────────────────────────
+/** A part of a photo, as fractions of its width and height (0–1, from the top left). */
+export type PhotoRect = { x0: number; y0: number; x1: number; y1: number };
+
+/** VIIRS's own ground detail: the Day/Night Band sees ~750 m, true colour ~250 m. */
+const NATIVE_KM = { night: 0.75, day: 0.25 };
+
+/**
+ * How far a photo can be zoomed on a frame `heightPx` tall before NASA has no finer detail to give: powers of two,
+ * at least 2×, at most 16×.
+ */
+export function maxZoom(shot: NightShot, heightPx: number) {
+  const kmPerPx = shot.zoom.kmTall / Math.max(1, heightPx);
+  const z = kmPerPx / (NATIVE_KM[shot.time] * 0.5);
+  return Math.min(16, Math.max(2, 2 ** Math.floor(Math.log2(Math.max(1, z)))));
+}
+
+/** The same pass, fetched again for just one part of the photo at `w` × `h` pixels: sharp when zoomed in. */
+export async function loadDetail(shot: NightShot, r: PhotoRect, w: number, h: number, signal?: AbortSignal): Promise<HTMLCanvasElement> {
+  const z = shot.zoom;
+  const g = z.geom;
+  const layer = z.layer(shot.sat);
+  let f: Frame;
+  const base = { look: z.look, worldview: () => "", title: shot.title, zoom: z };
+  if (g.kind === "box") {
+    let bbox: number[];
+    if (g.crs === "EPSG:4326") {
+      const [s, wl, n, e] = g.bbox;
+      bbox = [n - (n - s) * r.y1, wl + (e - wl) * r.x0, n - (n - s) * r.y0, wl + (e - wl) * r.x1];
+    } else {
+      const [x0, y0, x1, y1] = g.bbox;
+      bbox = [x0 + (x1 - x0) * r.x0, y1 - (y1 - y0) * r.y1, x0 + (x1 - x0) * r.x1, y1 - (y1 - y0) * r.y0];
+    }
+    f = { ...base, url: (sat, d) => wms(z.base, layer, g.crs, bbox, w, h, d), src: { w, h }, out: { w, h }, turn: 0 };
+  } else {
+    // The middle of the part, from the photo's centre in metres (y down), turned back into the map's own axes.
+    const ox = ((r.x0 + r.x1) / 2 - 0.5) * 2 * g.halfW;
+    const oy = ((r.y0 + r.y1) / 2 - 0.5) * 2 * g.halfH;
+    const c = Math.cos(-g.turn), sn = Math.sin(-g.turn);
+    const cx = g.cx + (ox * c - oy * sn);
+    const cy = g.cy - (ox * sn + oy * c);
+    const hh = ((r.y1 - r.y0) * 2 * g.halfH) / 2;
+    const hw = ((r.x1 - r.x0) * 2 * g.halfW) / 2;
+    const rad = Math.hypot(hw, hh);
+    const side = Math.min(4000, Math.ceil((rad / hh) * h));
+    const bbox = [cx - rad, cy - rad, cx + rad, cy + rad];
+    f = { ...base, url: (sat, d) => wms(z.base, layer, "EPSG:3413", bbox, side, side, d), src: { w: side, h: side }, out: { w, h }, turn: g.turn };
+  }
+  return develop(await fetchBitmap(f.url(shot.sat, shot.day), signal), f).canvas;
+}
+
+/** Where a place sits on a photo, as fractions of its width and height (0–1, from the top left). */
+export type PhotoPin = { x: number; y: number; name: string };
+
+/**
+ * The selected place's spot on a photo: the middle of "around the place" (its frame is centred on it, and turned
+ * north-up when polar), projected onto the Arctic or the whole Earth otherwise. Null when it falls outside the frame.
+ */
+export function pinOn(view: NightView, place: Place | null, time: PhotoTime): PhotoPin | null {
+  if (!place) return null;
+  let x: number, y: number;
+  if (view === "place") {
+    x = 0.5;
+    y = 0.5;
+  } else if (view === "arctic") {
+    const p = polarXY(place.lat, place.lon);
+    x = (p.x + ARCTIC_HALF_M) / (2 * ARCTIC_HALF_M);
+    y = (ARCTIC_HALF_M - p.y) / (2 * ARCTIC_HALF_M);
+  } else {
+    // The world frame is cut for the newest day, whichever day is shown (see frameFor).
+    const [s, w, n, e] = worldBox(latestDay(time), time);
+    x = (place.lon - w) / (e - w);
+    y = (n - place.lat) / (n - s);
+  }
+  return x >= 0.01 && x <= 0.99 && y >= 0.01 && y <= 0.99 ? { x, y, name: place.name } : null;
 }
 
 /** Width / height of a view's photo, so the popup can size its frame before the photo arrives. */
@@ -382,7 +475,7 @@ export function loadNightShot(
         onTry?.(sat, d);
         try {
           const { canvas, gaps } = develop(await fetchBitmap(f.url(sat, d), signal), f);
-          if (!best || gaps < best.gaps - 0.01) best = { canvas, time, day: d, sat, gaps, worldview: f.worldview(sat, d), title: f.title };
+          if (!best || gaps < best.gaps - 0.01) best = { canvas, time, day: d, sat, gaps, worldview: f.worldview(sat, d), title: f.title, zoom: f.zoom };
           if (gaps <= ok) return best;
         } catch (e) {
           if (signal?.aborted) throw e;
@@ -399,7 +492,7 @@ export function loadNightShot(
 }
 
 /** The photo with a caption strip, as a JPEG file to download or share. */
-export async function exportShot(shot: NightShot): Promise<{ blob: Blob; name: string }> {
+export async function exportShot(shot: NightShot, pin?: PhotoPin | null): Promise<{ blob: Blob; name: string }> {
   const { canvas: src } = shot;
   const c = document.createElement("canvas");
   c.width = src.width;
@@ -407,6 +500,7 @@ export async function exportShot(shot: NightShot): Promise<{ blob: Blob; name: s
   const ctx = c.getContext("2d")!;
   ctx.drawImage(src, 0, 0);
   const u = Math.max(1, c.width / 1200);
+  if (pin) drawPin(ctx, pin.x * c.width, pin.y * c.height, pin.name, u);
   const g = ctx.createLinearGradient(0, c.height - 90 * u, 0, c.height);
   g.addColorStop(0, "rgba(0,0,0,0)");
   g.addColorStop(1, "rgba(0,0,0,0.75)");
@@ -426,4 +520,32 @@ export async function exportShot(shot: NightShot): Promise<{ blob: Blob; name: s
   ctx.fillText("STORMWATCH.EARTH", c.width - 24 * u, c.height - 22 * u);
   const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("export failed"))), "image/jpeg", 0.92));
   return { blob, name: `stormwatch-${shot.time}-${slugify(shot.title, "earth")}-${shot.day}.jpg` };
+}
+
+/** A small pin with the place's name, as on screen: a ring and dot, the name in a dark tag beside it. */
+function drawPin(ctx: CanvasRenderingContext2D, x: number, y: number, name: string, u: number) {
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.8)";
+  ctx.shadowBlur = 6 * u;
+  ctx.strokeStyle = "#ff7a1a";
+  ctx.lineWidth = 1.6 * u;
+  ctx.beginPath();
+  ctx.arc(x, y, 7 * u, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#ffb27a";
+  ctx.beginPath();
+  ctx.arc(x, y, 2.6 * u, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  const label = name.toUpperCase();
+  ctx.font = `600 ${Math.round(12 * u)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  const tw = ctx.measureText(label).width;
+  const left = x + 14 * u + tw + 14 * u > ctx.canvas.width;
+  const bx = left ? x - 14 * u - tw - 12 * u : x + 14 * u;
+  ctx.fillStyle = "rgba(4,6,12,0.78)";
+  ctx.fillRect(bx, y - 10 * u, tw + 12 * u, 20 * u);
+  ctx.fillStyle = "#fff";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, bx + 6 * u, y + 0.5 * u);
+  ctx.restore();
 }

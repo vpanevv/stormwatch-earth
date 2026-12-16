@@ -68,6 +68,8 @@ type State = {
   photoTime: "night" | "day";
   /** The "aurora from space" photo open in the lightbox (an index into SPACE_PHOTOS), or null. */
   spacePhoto: number | null;
+  /** "Your city from space": the search popup that ends in the night photo of the place picked. */
+  citySpaceOpen: boolean;
   aboutOpen: boolean;
   /** Live strikes around the selected place (Xweather); null until the first answer. */
   liveLightning: LiveLightning | null;
@@ -115,6 +117,7 @@ type Actions = {
   setNightOpen: (b: boolean, time?: "night" | "day") => void;
   setPhotoTime: (t: "night" | "day") => void;
   setSpacePhoto: (i: number | null) => void;
+  setCitySpaceOpen: (b: boolean) => void;
   setAboutOpen: (b: boolean) => void;
   setLiveLightning: (l: LiveLightning | null) => void;
   setAurora: (a: AuroraData | null) => void;
@@ -151,6 +154,7 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
   nightOpen: false,
   photoTime: "night",
   spacePhoto: null,
+  citySpaceOpen: false,
   aboutOpen: false,
   liveLightning: null,
   aurora: null,
@@ -217,13 +221,17 @@ export const useAppStore = create<State & Actions>()((set, get) => ({
     if (!get().entered) track("Enter globe");
     set({ entered: true });
   },
-  leave: () => set({ entered: false, pin: null, shareOpen: false, nightOpen: false, spacePhoto: null, aboutOpen: false, sheetOpen: false }),
+  leave: () => set({ entered: false, pin: null, shareOpen: false, nightOpen: false, spacePhoto: null, citySpaceOpen: false, aboutOpen: false, sheetOpen: false }),
   setShareOpen: (shareOpen) => set({ shareOpen }),
   setNightOpen: (nightOpen, time) => {
     if (nightOpen && !get().nightOpen) track("Photo from orbit", { time: time ?? get().photoTime });
     set(time ? { nightOpen, photoTime: time } : { nightOpen });
   },
   setPhotoTime: (photoTime) => set({ photoTime }),
+  setCitySpaceOpen: (citySpaceOpen) => {
+    if (citySpaceOpen && !get().citySpaceOpen) track("Your city from space");
+    set({ citySpaceOpen });
+  },
   setSpacePhoto: (spacePhoto) => {
     if (spacePhoto !== null && get().spacePhoto === null) track("ISS aurora photos");
     set({ spacePhoto });

@@ -14,6 +14,7 @@ import { IconArrow } from "../icons";
 import { Metric, SectionHeader, Skeleton, SourceBadge } from "../primitives";
 import { SunEventLine } from "../SunEvent";
 import { MoonBlock } from "../MoonPhase";
+import { CityPhotoButtons } from "../CityFromSpace";
 
 const LocalRadarMap = dynamic(() => import("./LocalRadarMap"), {
   ssr: false,
@@ -65,6 +66,8 @@ export function Summary({ place: sel }: { place: Place }) {
           </div>
         )}
       </div>
+
+      <CityPhotoButtons name={sel.name} />
 
       {!w ? (
         <div className="mt-4 space-y-3">
