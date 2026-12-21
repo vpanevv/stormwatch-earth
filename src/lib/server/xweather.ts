@@ -47,8 +47,31 @@ type SummaryResponse = {
 
 export class LightningUnavailable extends Error {}
 
+/**
+ * Counts reused for LIGHTNING_REFRESH_S, per server instance, so each place costs one Xweather access per window.
+ * Not Next's data cache: on Netlify it stopped refreshing and kept serving copies days old (see fetchJson).
+ * Concurrent asks for the same place share one request; a failed request isn't kept.
+ */
+const counts = new Map<string, { until: number; value: Promise<StrikeSummary> }>();
+const COUNTS_MAX = 300;
+
 /** Strikes within `radiusKm` of (lat, lon) in Xweather's window (the last 5 minutes on standard access). */
-export async function strikeSummary(lat: number, lon: number, radiusKm = LIGHTNING_RADIUS_KM): Promise<StrikeSummary> {
+export function strikeSummary(lat: number, lon: number, radiusKm = LIGHTNING_RADIUS_KM): Promise<StrikeSummary> {
+  const key = `${lat.toFixed(3)},${lon.toFixed(3)},${radiusKm}`;
+  const now = Date.now();
+  const hit = counts.get(key);
+  if (hit && hit.until > now) return hit.value;
+  const value = askXweather(lat, lon, radiusKm);
+  counts.delete(key);
+  counts.set(key, { until: now + LIGHTNING_REFRESH_S * 1000, value });
+  if (counts.size > COUNTS_MAX) counts.delete(counts.keys().next().value as string);
+  value.catch(() => {
+    if (counts.get(key)?.value === value) counts.delete(key);
+  });
+  return value;
+}
+
+async function askXweather(lat: number, lon: number, radiusKm: number): Promise<StrikeSummary> {
   if (!XWEATHER_ON) throw new LightningUnavailable("Xweather is not configured");
   const q = new URLSearchParams({
     p: `${lat.toFixed(3)},${lon.toFixed(3)}`,
@@ -59,7 +82,7 @@ export async function strikeSummary(lat: number, lon: number, radiusKm = LIGHTNI
   const res = await fetch(`https://data.api.xweather.com/lightning/summary/closest?${q}`, {
     headers: { Accept: "application/json", Referer: SITE },
     signal: AbortSignal.timeout(8000),
-    next: { revalidate: LIGHTNING_REFRESH_S },
+    cache: "no-store",
   });
   const cost = res.headers.get("x-cost-tokens");
   if (cost) console.info(`[xweather] lightning/summary ${lat.toFixed(2)},${lon.toFixed(2)} cost ${cost} accesses`);
