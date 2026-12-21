@@ -10,19 +10,34 @@ export class UpstreamError extends Error {
   }
 }
 
-/** fetch + timeout + JSON, with Next's data cache for `revalidate` seconds. */
+/**
+ * Responses kept in memory for `revalidate` seconds, per server instance. Not Next's data cache: on Netlify it stopped
+ * refreshing and kept serving copies days old (the weather of 19 Dec on 21 Dec, radar 13 h behind). Each API route
+ * sets its own CDN cache time, so upstreams still see few requests.
+ */
+const memo = new Map<string, { until: number; value: unknown }>();
+const MEMO_MAX = 400;
+
+/** fetch + timeout + JSON, reused for `revalidate` seconds. */
 export async function fetchJson<T>(
   url: string,
   { revalidate = 300, timeoutMs = 7000, headers }: { revalidate?: number; timeoutMs?: number; headers?: HeadersInit } = {},
 ): Promise<T> {
+  const now = Date.now();
+  const hit = memo.get(url);
+  if (hit && hit.until > now) return hit.value as T;
   const upstream = new URL(url).host;
   const res = await fetch(url, {
     headers: { Accept: "application/json", ...headers },
     signal: AbortSignal.timeout(timeoutMs),
-    next: { revalidate },
+    cache: "no-store",
   });
   if (!res.ok) throw new UpstreamError(upstream, res.status, `${upstream} responded ${res.status}`);
-  return (await res.json()) as T;
+  const value = (await res.json()) as T;
+  memo.delete(url);
+  memo.set(url, { until: now + revalidate * 1000, value });
+  if (memo.size > MEMO_MAX) memo.delete(memo.keys().next().value as string);
+  return value;
 }
 
 /** Tiny in-memory TTL cache + serialiser for providers with strict rate limits (Nominatim: 1 req/s). */

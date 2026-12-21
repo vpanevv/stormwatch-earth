@@ -227,7 +227,9 @@ function HourlyStrip({ w }: { w: WeatherBundle }) {
   const hrs = upcoming(w, 24);
   return (
     <div className="scroll-thin -mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 pt-2">
-      {hrs.map((h, i) => {
+      {hrs.map((h0, i) => {
+        // "Now" is the live reading, the same as the big number above, not the forecast for the top of the hour.
+        const h = i === 0 ? { ...h0, temperature: w.current.temperature, weatherCode: w.current.weatherCode, snowfall: Math.max(h0.snowfall, w.current.snowfall) } : h0;
         const snow = isSnowCode(h.weatherCode) || h.snowfall >= 0.1;
         const rain = rainStrength(h);
         return (
