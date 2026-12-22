@@ -42,7 +42,13 @@ type Pass = {
   /** Once checked: which part of the frame to read from which tile, since neighbours overlap by 10 km. */
   plan?: { item: Item; r: PhotoRect }[];
 };
-type Check = { cloud: number; snow: number; gaps: number };
+type Check = {
+  cloud: number;
+  snow: number;
+  gaps: number;
+  /** Set when some of the "cloud" may be fresh snow: looks closer, for a corrected answer. */
+  recheck?: () => Promise<Check>;
+};
 type Box = { x0: number; y0: number; x1: number; y1: number }; // metres, y0 = south
 
 // ── UTM (the tiles' own projection) ─────────────────────────────────────────────────────────────────────────
@@ -187,12 +193,25 @@ async function readPart(url: string, box: Box, mPerPx: number, win: Box = box): 
   };
 }
 
+/** The first part with data at a spot of the box (fractions), or 0. */
+function valueAt(parts: (Part | null)[], u: number, v: number) {
+  for (const p of parts) {
+    if (!p || u < p.at.x0 || u >= p.at.x1 || v < p.at.y0 || v >= p.at.y1) continue;
+    const x = Math.min(p.w - 1, Math.floor(((u - p.at.x0) / (p.at.x1 - p.at.x0)) * p.w));
+    const y = Math.min(p.h - 1, Math.floor(((v - p.at.y0) / (p.at.y1 - p.at.y0)) * p.h));
+    const d = p.data[(y * p.w + x) * p.bands];
+    if (d) return d;
+  }
+  return 0;
+}
+
 /** Cloud, snow and missing data over the frame itself, from the pass's scene map at ~160 m. */
 async function check(pass: Pass, place: Place): Promise<Check> {
   const box = frameOf(place, pass.epsg);
   const parts = await Promise.all(pass.items.map((it) => readPart(`${it.base}/SCL.tif`, box, 160)));
   const N = 48;
-  let cloud = 0, snow = 0, seen = 0;
+  let cloud = 0, thick = 0, snow = 0, seen = 0;
+  const veiled: number[] = [];
   const has = parts.map(() => new Set<number>());
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
@@ -212,6 +231,8 @@ async function check(pass: Pass, place: Place): Promise<Check> {
       // 3 cloud shadow, 8 / 9 cloud, 10 thin cirrus, 11 snow.
       if (cls === 3 || cls === 8 || cls === 9 || cls === 10) cloud++;
       else if (cls === 11) snow++;
+      if (cls === 8 || cls === 9) thick++;
+      if (cls >= 8 && cls <= 10) veiled.push(j * N + i);
     }
   // The tile holding the most of the frame is read in full, the others only where something is still missing.
   const done = new Set<number>();
@@ -227,7 +248,31 @@ async function check(pass: Pass, place: Place): Promise<Check> {
     pass.plan.push({ item: pass.items[k], r });
     for (const n of fresh) done.add(n);
   }
-  return { cloud: seen ? cloud / seen : 1, snow: seen ? snow / seen : 0, gaps: 1 - seen / (N * N) };
+  const answer = (c: number, sn: number): Check => ({ cloud: seen ? c / seen : 1, snow: seen ? sn / seen : 0, gaps: 1 - seen / (N * N) });
+  const first = answer(cloud, snow);
+  // The scene map often takes fresh snow for thin cloud. Short-wave infrared settles it: snow is black there, cloud bright.
+  if (cloud > CLEAR * seen && thick < 0.3 * seen && snow + cloud - thick > 0.1 * seen) {
+    let again: Promise<Check> | null = null;
+    first.recheck = () =>
+      (again ??= (async () => {
+        const plan = pass.plan ?? [];
+        const [green, swir] = await Promise.all(["B03", "B11"].map((b) => Promise.all(plan.map((q) => readPart(`${q.item.base}/${b}.tif`, box, 160, partOf(box, q.r))))));
+        let c = cloud, sn = snow;
+        for (const n of veiled) {
+          const u = ((n % N) + 0.5) / N, v = (Math.floor(n / N) + 0.5) / N;
+          const g = valueAt(green, u, v), w = valueAt(swir, u, v);
+          if (g > 2500 && (g - w) / (g + w) > 0.7) {
+            c--;
+            sn++;
+          }
+        }
+        return answer(c, sn);
+      })().catch(() => {
+        again = null;
+        return answer(cloud, snow);
+      }));
+  }
+  return first;
 }
 
 type Finder = { passes: Pass[]; checks: Map<Pass, Promise<Check | null>>; place: Place };
@@ -267,9 +312,13 @@ async function firstClear(f: Finder, list: Pass[], settle: boolean, signal?: Abo
     onTry?.(batch[0]);
     const res = await Promise.all(batch.map((p) => checked(f, p)));
     for (let k = 0; k < batch.length; k++) {
-      const c = res[k];
+      let c = res[k];
       if (!c) continue;
       answered++;
+      if (c.recheck && c.gaps <= 0.03) {
+        c = await c.recheck();
+        signal?.throwIfAborted();
+      }
       if (c.gaps > 0.03) continue;
       if (c.cloud <= CLEAR) return { pass: batch[k], c };
       if (!best || c.cloud < best.c.cloud) best = { pass: batch[k], c };
@@ -281,7 +330,8 @@ async function firstClear(f: Finder, list: Pass[], settle: boolean, signal?: Abo
 }
 
 // ── Developing the photo ────────────────────────────────────────────────────────────────────────────────────
-type Tone = { bands: boolean; lut: Uint8ClampedArray };
+/** Screen brightness for a pixel value: `lut[value * steps]`. */
+type Tone = { steps: number; lut: Uint8ClampedArray };
 const DN_MAX = 16_000; // reflectance 1.6: nothing on the ground is brighter
 
 /**
@@ -334,45 +384,194 @@ function toneFor(parts: Part[], bands: boolean): Tone {
     const w = Math.min(DN_MAX, Math.max(3500, white * 1.08));
     const lut = new Uint8ClampedArray(DN_MAX + 1);
     for (let i = 0; i <= DN_MAX; i++) lut[i] = 255 * Math.pow(Math.min(1, i / w), 0.68);
-    return { bands, lut };
+    return { steps: 1, lut };
   }
   // Low winter sun and dark roofs: lift the middle a little, never the other way.
   const [mid] = measure(parts, [0.5]).at;
   const g = Math.min(1, Math.max(0.6, Math.log(104 / 255) / Math.log(Math.min(250, Math.max(8, mid)) / 255)));
-  const lut = new Uint8ClampedArray(256);
-  for (let i = 0; i < 256; i++) lut[i] = 255 * Math.pow(i / 255, g);
-  return { bands, lut };
+  const steps = 8;
+  const lut = new Uint8ClampedArray(255 * steps + 1);
+  for (let i = 0; i < lut.length; i++) lut[i] = 255 * Math.pow(i / (255 * steps), g);
+  return { steps, lut };
 }
 
-function draw(parts: Part[], tone: Tone, w: number, h: number) {
+/** Lets the page breathe between chunks of pixel work (a message, since timers are held back in hidden tabs). */
+function pacer(signal?: AbortSignal) {
+  let t = performance.now();
+  return async () => {
+    if (performance.now() - t < 14) return;
+    await new Promise<void>((done) => {
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => {
+        ch.port1.close();
+        done();
+      };
+      ch.port2.postMessage(0);
+    });
+    signal?.throwIfAborted();
+    t = performance.now();
+  };
+}
+
+/** A photo part ready for the screen: sharpened, toned, three bytes a pixel. */
+type Print = { rgb: Uint8ClampedArray; w: number; h: number; at: PhotoRect; empty: Uint8Array | null };
+
+/** Blur by a small symmetric kernel (weights for distance 0, 1, 2), into `out`. */
+async function blur(src: Float32Array, out: Float32Array, tmp: Float32Array, w: number, h: number, k: number[], pause: () => Promise<void>) {
+  const [k0, k1, k2] = k;
+  for (let y = 0; y < h; y++) {
+    const o = y * w;
+    for (let x = 0; x < w; x++) {
+      const a = x > 0 ? x - 1 : 0, b = x < w - 1 ? x + 1 : x;
+      const c = x > 1 ? x - 2 : 0, d = x < w - 2 ? x + 2 : w - 1;
+      tmp[o + x] = k0 * src[o + x] + k1 * (src[o + a] + src[o + b]) + k2 * (src[o + c] + src[o + d]);
+    }
+    if (!(y & 63)) await pause();
+  }
+  for (let y = 0; y < h; y++) {
+    const o = y * w;
+    const a = Math.max(0, y - 1) * w, b = Math.min(h - 1, y + 1) * w;
+    const c = Math.max(0, y - 2) * w, d = Math.min(h - 1, y + 2) * w;
+    for (let x = 0; x < w; x++) out[o + x] = k0 * tmp[o + x] + k1 * (tmp[a + x] + tmp[b + x]) + k2 * (tmp[c + x] + tmp[d + x]);
+    if (!(y & 63)) await pause();
+  }
+}
+
+/**
+ * The satellite's optics spread each point over its neighbours. That blur is known (about 0.7 pixel), so it can be
+ * undone (Richardson-Lucy) rather than guessed at: streets and roofs come out crisper, and nothing is invented. Done on
+ * brightness only, so the colours stay clean.
+ */
+async function print(p: Part, tone: Tone, rounds: number, pause: () => Promise<void>): Promise<Print> {
+  const { w, h, bands, data } = p;
+  const n = w * h;
+  const seen = new Float32Array(n);
+  let holes = 0;
+  for (let i = 0; i < n; i++) {
+    seen[i] = 0.3 * data[i * bands] + 0.59 * data[i * bands + 1] + 0.11 * data[i * bands + 2];
+    if (!seen[i]) holes++;
+  }
+  const sigma = 0.7;
+  const g = [1, Math.exp(-1 / (2 * sigma * sigma)), Math.exp(-4 / (2 * sigma * sigma))];
+  const sum = g[0] + 2 * g[1] + 2 * g[2];
+  const k = g.map((v) => v / sum);
+  const est = Float32Array.from(seen);
+  const a = new Float32Array(n), tmp = new Float32Array(n);
+  for (let r = 0; r < rounds; r++) {
+    await blur(est, a, tmp, w, h, k, pause);
+    for (let i = 0; i < n; i++) a[i] = a[i] > 0 ? seen[i] / a[i] : 1;
+    await blur(a, a, tmp, w, h, k, pause);
+    for (let i = 0; i < n; i++) est[i] *= a[i];
+  }
+  const rgb = new Uint8ClampedArray(n * 3);
+  const empty = holes ? new Uint8Array(n) : null;
+  const top = tone.lut.length - 1;
+  for (let i = 0; i < n; i++) {
+    if (!seen[i]) {
+      empty![i] = 1;
+      continue;
+    }
+    const f = tone.steps * Math.min(1.7, Math.max(0.55, est[i] / seen[i]));
+    for (let c = 0; c < 3; c++) rgb[i * 3 + c] = tone.lut[Math.min(top, Math.round(data[i * bands + c] * f))];
+    if (!(i & 0xffff)) await pause();
+  }
+  return { rgb, w, h, at: p.at, empty };
+}
+
+/** For each output pixel along one side: the first source pixel and the Lanczos weights of those it blends. */
+function taps(out: number, from: number, to: number, a0: number, a1: number, size: number) {
+  const step = (((to - from) / out) * size) / (a1 - a0); // source pixels per output pixel
+  const wide = Math.max(1, step);
+  const n = Math.ceil(3 * wide) * 2;
+  const start = new Int32Array(out).fill(-1e6);
+  const w = new Float32Array(out * n);
+  for (let i = 0; i < out; i++) {
+    const u = from + ((i + 0.5) / out) * (to - from);
+    if (u < a0 || u >= a1) continue;
+    const c = ((u - a0) / (a1 - a0)) * size - 0.5;
+    const s = Math.floor(c) - n / 2 + 1;
+    let sum = 0;
+    for (let k = 0; k < n; k++) {
+      const d = Math.abs(s + k - c) / wide;
+      const v = d < 1e-6 ? 1 : d >= 3 ? 0 : (3 * Math.sin(Math.PI * d) * Math.sin((Math.PI * d) / 3)) / (Math.PI * Math.PI * d * d);
+      w[i * n + k] = v;
+      sum += v;
+    }
+    for (let k = 0; k < n; k++) w[i * n + k] /= sum;
+    start[i] = s;
+  }
+  return { start, w, n };
+}
+
+/** The part `r` of a photo at `w` × `h`, resampled from the satellite's own pixels: far crisper than a browser's stretch. */
+async function draw(prints: Print[], r: PhotoRect, w: number, h: number, pause: () => Promise<void>) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, w, h);
-  ctx.imageSmoothingQuality = "high";
-  const top = tone.lut.length - 1;
-  for (const p of parts) {
-    const t = document.createElement("canvas");
-    t.width = p.w;
-    t.height = p.h;
-    const tc = t.getContext("2d")!;
-    const img = tc.createImageData(p.w, p.h);
-    const d = img.data;
-    for (let i = 0, n = p.w * p.h; i < n; i++) {
-      const r = p.data[i * p.bands], g = p.data[i * p.bands + 1], b = p.data[i * p.bands + 2];
-      if (!(r || g || b)) continue; // outside the swath: stays transparent, so the next tile shows
-      d[i * 4] = tone.lut[Math.min(top, r)];
-      d[i * 4 + 1] = tone.lut[Math.min(top, g)];
-      d[i * 4 + 2] = tone.lut[Math.min(top, b)];
-      d[i * 4 + 3] = 255;
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  for (let i = 3; i < d.length; i += 4) d[i] = 255;
+  for (const p of prints) {
+    const X = taps(w, r.x0, r.x1, p.at.x0, p.at.x1, p.w);
+    const Y = taps(h, r.y0, r.y1, p.at.y0, p.at.y1, p.h);
+    // Rows widened as they are needed, and kept while the rows below still use them.
+    const rows = new Map<number, Float32Array>();
+    const row = (y: number) => {
+      let o = rows.get(y);
+      if (o) return o;
+      o = new Float32Array(w * 3);
+      for (let i = 0; i < w; i++) {
+        const s = X.start[i];
+        if (s < -1e5) continue;
+        let R = 0, G = 0, B = 0;
+        for (let k = 0; k < X.n; k++) {
+          const q = (y * p.w + Math.min(p.w - 1, Math.max(0, s + k))) * 3;
+          const v = X.w[i * X.n + k];
+          R += v * p.rgb[q];
+          G += v * p.rgb[q + 1];
+          B += v * p.rgb[q + 2];
+        }
+        o[i * 3] = R;
+        o[i * 3 + 1] = G;
+        o[i * 3 + 2] = B;
+      }
+      rows.set(y, o);
+      return o;
+    };
+    for (let j = 0; j < h; j++) {
+      const s = Y.start[j];
+      if (s < -1e5) continue;
+      for (const y of rows.keys()) if (y < s) rows.delete(y);
+      const src: Float32Array[] = [];
+      for (let k = 0; k < Y.n; k++) src.push(row(Math.min(p.h - 1, Math.max(0, s + k))));
+      const mid = Math.min(p.h - 1, Math.max(0, s + Y.n / 2 - 1)) * p.w;
+      for (let i = 0; i < w; i++) {
+        if (X.start[i] < -1e5) continue;
+        // Outside the swath: left as it is, so the neighbouring tile shows.
+        if (p.empty && p.empty[mid + Math.min(p.w - 1, Math.max(0, X.start[i] + X.n / 2 - 1))]) continue;
+        let R = 0, G = 0, B = 0;
+        for (let k = 0; k < Y.n; k++) {
+          const v = Y.w[j * Y.n + k], o = src[k];
+          R += v * o[i * 3];
+          G += v * o[i * 3 + 1];
+          B += v * o[i * 3 + 2];
+        }
+        const q = (j * w + i) * 4;
+        d[q] = R;
+        d[q + 1] = G;
+        d[q + 2] = B;
+      }
+      await pause();
     }
-    tc.putImageData(img, 0, 0);
-    ctx.drawImage(t, p.at.x0 * w, p.at.y0 * h, (p.at.x1 - p.at.x0) * w, (p.at.y1 - p.at.y0) * h);
   }
+  ctx.putImageData(img, 0, 0);
   return c;
 }
+
+const WHOLE: PhotoRect = { x0: 0, y0: 0, x1: 1, y1: 1 };
+/** How hard to undo the blur: the full photo, and the phone's half-size copy, which is crisper already. */
+const ROUNDS = { full: 4, half: 2 };
 
 const shots = new Map<string, Promise<NightShot>>();
 
@@ -403,7 +602,10 @@ export async function loadCloseShot(place: Place, day: string | null, signal?: A
     const parts = await read(pass, bands, box, box, m);
     if (!parts.length) throw new Error("Nothing read");
     const tone = toneFor(parts, bands);
-    const canvas = small ? draw(parts, tone, 1280, 800) : draw(parts, tone, 1920, 1200);
+    const pause = pacer();
+    const prints: Print[] = [];
+    for (const q of parts) prints.push(await print(q, tone, small ? ROUNDS.half : ROUNDS.full, pause));
+    const canvas = await draw(prints, WHOLE, small ? 1280 : 1920, small ? 800 : 1200, pause);
     const from = new Date(pass.time);
     return {
       canvas,
@@ -427,10 +629,14 @@ export async function loadCloseShot(place: Place, day: string | null, signal?: A
       zoom: {
         kmTall: FRAME.h / 1000,
         max: MAX_ZOOM,
-        // The large photo already holds every pixel the satellite took.
-        part: small
-          ? async (r, w, h) => draw(await read(pass, bands, box, partOf(box, r), 10), tone, w, h)
-          : null,
+        // The large photo already has every pixel the satellite took; the phone's reads the part in view in full.
+        part: async (r, w, h, sig) => {
+          const go = pacer(sig);
+          if (!small) return draw(prints, r, w, h, go);
+          const near: Print[] = [];
+          for (const q of await read(pass, bands, box, partOf(box, r), 10)) near.push(await print(q, tone, ROUNDS.full, go));
+          return draw(near, WHOLE, w, h, go);
+        },
       },
     };
   })();

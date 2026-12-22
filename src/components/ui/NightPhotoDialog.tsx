@@ -11,7 +11,6 @@ import {
   arcticHasDay,
   dayLabel,
   exportShot,
-  hasDetail,
   latestDay,
   loadDetail,
   loadNightShot,
@@ -202,7 +201,7 @@ export function NightPhotoDialog() {
 
   // Once the view settles, fetch just the part in view (with a margin to pan into) at the screen's own resolution.
   useEffect(() => {
-    if (!current || zoom <= 1 || !size.w || !hasDetail(current)) return;
+    if (!current || zoom <= 1 || !size.w) return;
     const vis = { x0: center.x - half(zoom), y0: center.y - half(zoom), x1: center.x + half(zoom), y1: center.y + half(zoom) };
     const d = detailRef.current;
     if (d && d.z >= zoom && d.r.x0 <= vis.x0 + 1e-6 && d.r.y0 <= vis.y0 + 1e-6 && d.r.x1 >= vis.x1 - 1e-6 && d.r.y1 >= vis.y1 - 1e-6) return;

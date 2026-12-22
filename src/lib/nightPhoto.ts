@@ -37,11 +37,11 @@ export type NightShot = {
   zoom: Zoomable | CloseZoom;
 };
 
-/** Zoom for a photo that knows how to read its own parts; no `part` when it is at full detail already. */
+/** Zoom for a photo that knows how to draw its own parts at any size. */
 export type CloseZoom = {
   kmTall: number;
   max: number;
-  part: ((r: PhotoRect, w: number, h: number, signal?: AbortSignal) => Promise<HTMLCanvasElement>) | null;
+  part: (r: PhotoRect, w: number, h: number, signal?: AbortSignal) => Promise<HTMLCanvasElement>;
 };
 
 /**
@@ -270,16 +270,10 @@ export function maxZoom(shot: NightShot, heightPx: number) {
   return Math.min(16, Math.max(2, 2 ** Math.floor(Math.log2(Math.max(1, z)))));
 }
 
-/** Whether zooming in can bring out more than the photo already holds. */
-export const hasDetail = (shot: NightShot) => !("max" in shot.zoom) || !!shot.zoom.part;
-
 /** The same pass, fetched again for just one part of the photo at `w` × `h` pixels: sharp when zoomed in. */
 export async function loadDetail(shot: NightShot, r: PhotoRect, w: number, h: number, signal?: AbortSignal): Promise<HTMLCanvasElement> {
   const z = shot.zoom;
-  if ("max" in z) {
-    if (!z.part) throw new Error("Already at full detail");
-    return z.part(r, w, h, signal);
-  }
+  if ("max" in z) return z.part(r, w, h, signal);
   const g = z.geom;
   const layer = z.layer(shot.sat as NightSat);
   let f: Frame;
