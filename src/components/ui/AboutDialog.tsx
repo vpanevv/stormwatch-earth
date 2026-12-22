@@ -179,6 +179,7 @@ function AboutView({ onClose }: { onClose: () => void }) {
                   ["The aurora: where the northern lights are now, the Kp index and its 3-day forecast", "NOAA Space Weather Prediction Center (OVATION model, planetary K-index)", "live"],
                   ["\u201cCan I see it?\u201d for a place", "Worked out here from NOAA's forecast, the place's geomagnetic latitude, its dark hours, Open-Meteo's cloud forecast and the Moon", "model"],
                   ["Night photo popup, and the photo on an aurora share card", "NASA GIBS: last night's VIIRS Day/Night Band from NOAA-20 / NOAA-21", "live"],
+                  ["Up-close photo of a place on its newest clear day", "Copernicus Sentinel-2 (10 m per pixel), via Element 84's Earth Search and AWS Open Data", "live"],
                   ["Lightning strike counts: the landing number, each place, each pin", "Xweather (Vaisala's global network); the storm found with NOAA's GOES satellites and Open-Meteo", "live"],
                   ["Lightning flashes over the Americas, the last 5 minutes", "NOAA GOES-19 and GOES-18 Geostationary Lightning Mappers", "live"],
                   ["Lightning strikes worldwide (the landing's \u201cworldwide\u201d number)", "Estimated from NASA's LIS/OTD satellite record: ~44 flashes a second, by season and time of day", "model"],
@@ -246,7 +247,7 @@ function AboutView({ onClose }: { onClose: () => void }) {
                     github.com/vpanevv/stormwatch-earth
                   </a>
                 </li>
-                <li>Imagery: NASA GIBS / EOSDIS. Radar: RainViewer. Weather: Open-Meteo.</li>
+                <li>Imagery: NASA GIBS / EOSDIS. Close-ups: contains modified Copernicus Sentinel data. Radar: RainViewer. Weather: Open-Meteo.</li>
                 <li>Aurora forecast and Kp index: NOAA Space Weather Prediction Center.</li>
                 <li>Moon: NASA Scientific Visualization Studio (Dial-A-Moon), US Naval Observatory.</li>
                 <li>Map data © OpenStreetMap contributors. Geocoding: Nominatim, Photon, Open-Meteo.</li>

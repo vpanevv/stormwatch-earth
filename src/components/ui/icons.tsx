@@ -59,6 +59,13 @@ export const IconDayPhoto = (p: SVGProps<SVGSVGElement>) => (
     <path d="M2 21c3-5.5 8.5-8 15-7.5M2 17c2.2-2.6 5-4.1 8-4.6" />
   </svg>
 );
+/** Up close: a magnifier over city blocks. */
+export const IconCloseUp = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <circle cx="10.5" cy="10.5" r="7.5" />
+    <path d="M16 16l5 5M10.5 5.5v10M5.5 9h5M10.5 12.5h5" />
+  </svg>
+);
 export const IconThermo = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}>
     <path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0Z" />

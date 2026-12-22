@@ -16,19 +16,32 @@ import { fmtDate, slugify } from "@/lib/format";
 export type NightView = "place" | "arctic" | "world";
 export type NightSat = "NOAA20" | "NOAA21";
 export type PhotoTime = "night" | "day";
+/** What the popup shows: VIIRS by night or day, or Sentinel-2's sharp photo of the place (see closeUp.ts). */
+export type PhotoMode = PhotoTime | "close";
 
 export type NightShot = {
   canvas: HTMLCanvasElement;
-  time: PhotoTime;
+  time: PhotoMode;
   day: string; // YYYY-MM-DD (UTC)
-  sat: NightSat;
+  /** NOAA20 / NOAA21, or "Sentinel-2A" etc. up close. */
+  sat: string;
+  /** Up close: when exactly the satellite passed (ms), and the share of the frame under cloud. */
+  takenAt?: number;
+  cloud?: number;
   /** Share of the frame the satellite didn't cover (swath gaps, polar day). */
   gaps: number;
-  /** NASA Worldview, same view, for exploring further. */
+  /** NASA Worldview (or the Copernicus Browser), same view, for exploring further. */
   worldview: string;
   title: string;
   /** How to fetch any part of this photo again, sharper, when it is zoomed into. */
-  zoom: Zoomable;
+  zoom: Zoomable | CloseZoom;
+};
+
+/** Zoom for a photo that knows how to read its own parts; no `part` when it is at full detail already. */
+export type CloseZoom = {
+  kmTall: number;
+  max: number;
+  part: ((r: PhotoRect, w: number, h: number, signal?: AbortSignal) => Promise<HTMLCanvasElement>) | null;
 };
 
 /**
@@ -91,7 +104,7 @@ export const polarNight = (lat: number, day: string) => {
 export const arcticHasDay = (day: string) => declination(day) > -4;
 
 export const SATS: NightSat[] = ["NOAA20", "NOAA21"];
-export const satLabel = (s: NightSat) => s.replace("NOAA", "NOAA-");
+export const satLabel = (s: string) => s.replace("NOAA", "NOAA-");
 
 const DAY_MS = 86_400_000;
 export const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -251,16 +264,24 @@ const NATIVE_KM = { night: 0.75, day: 0.25 };
  * at least 2×, at most 16×.
  */
 export function maxZoom(shot: NightShot, heightPx: number) {
+  if ("max" in shot.zoom) return shot.zoom.max;
   const kmPerPx = shot.zoom.kmTall / Math.max(1, heightPx);
-  const z = kmPerPx / (NATIVE_KM[shot.time] * 0.5);
+  const z = kmPerPx / (NATIVE_KM[shot.time === "night" ? "night" : "day"] * 0.5);
   return Math.min(16, Math.max(2, 2 ** Math.floor(Math.log2(Math.max(1, z)))));
 }
+
+/** Whether zooming in can bring out more than the photo already holds. */
+export const hasDetail = (shot: NightShot) => !("max" in shot.zoom) || !!shot.zoom.part;
 
 /** The same pass, fetched again for just one part of the photo at `w` × `h` pixels: sharp when zoomed in. */
 export async function loadDetail(shot: NightShot, r: PhotoRect, w: number, h: number, signal?: AbortSignal): Promise<HTMLCanvasElement> {
   const z = shot.zoom;
+  if ("max" in z) {
+    if (!z.part) throw new Error("Already at full detail");
+    return z.part(r, w, h, signal);
+  }
   const g = z.geom;
-  const layer = z.layer(shot.sat);
+  const layer = z.layer(shot.sat as NightSat);
   let f: Frame;
   const base = { look: z.look, worldview: () => "", title: shot.title, zoom: z };
   if (g.kind === "box") {
@@ -287,7 +308,7 @@ export async function loadDetail(shot: NightShot, r: PhotoRect, w: number, h: nu
     const bbox = [cx - rad, cy - rad, cx + rad, cy + rad];
     f = { ...base, url: (sat, d) => wms(z.base, layer, "EPSG:3413", bbox, side, side, d), src: { w: side, h: side }, out: { w, h }, turn: g.turn };
   }
-  return develop(await fetchBitmap(f.url(shot.sat, shot.day), signal), f).canvas;
+  return develop(await fetchBitmap(f.url(shot.sat as NightSat, shot.day), signal), f).canvas;
 }
 
 /** Where a place sits on a photo, as fractions of its width and height (0–1, from the top left). */
@@ -297,7 +318,7 @@ export type PhotoPin = { x: number; y: number; name: string };
  * The selected place's spot on a photo: the middle of "around the place" (its frame is centred on it, and turned
  * north-up when polar), projected onto the Arctic or the whole Earth otherwise. Null when it falls outside the frame.
  */
-export function pinOn(view: NightView, place: Place | null, time: PhotoTime): PhotoPin | null {
+export function pinOn(view: NightView, place: Place | null, time: PhotoMode): PhotoPin | null {
   if (!place) return null;
   let x: number, y: number;
   if (view === "place") {
@@ -309,7 +330,8 @@ export function pinOn(view: NightView, place: Place | null, time: PhotoTime): Ph
     y = (ARCTIC_HALF_M - p.y) / (2 * ARCTIC_HALF_M);
   } else {
     // The world frame is cut for the newest day, whichever day is shown (see frameFor).
-    const [s, w, n, e] = worldBox(latestDay(time), time);
+    const t = time === "night" ? "night" : "day";
+    const [s, w, n, e] = worldBox(latestDay(t), t);
     x = (place.lon - w) / (e - w);
     y = (n - place.lat) / (n - s);
   }
@@ -510,10 +532,17 @@ export async function exportShot(shot: NightShot, pin?: PhotoPin | null): Promis
   ctx.fillStyle = "#fff";
   ctx.font = `500 ${Math.round(20 * u)}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
   const day = shot.time === "day";
-  ctx.fillText(`${shot.title} ${day ? "from orbit" : "at night"} · ${dayLabel(shot.day)}`, 24 * u, c.height - 44 * u);
+  const close = shot.time === "close";
+  ctx.fillText(`${shot.title} ${day || close ? "from orbit" : "at night"} · ${dayLabel(shot.day)}`, 24 * u, c.height - 44 * u);
   ctx.fillStyle = "rgba(255,255,255,0.7)";
   ctx.font = `${Math.round(12 * u)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-  ctx.fillText(`${satLabel(shot.sat)} VIIRS ${day ? "TRUE COLOUR" : "DAY/NIGHT BAND"} · NASA GIBS / EOSDIS`, 24 * u, c.height - 22 * u);
+  ctx.fillText(
+    close
+      ? `${shot.sat.toUpperCase()} · CONTAINS MODIFIED COPERNICUS SENTINEL DATA ${shot.day.slice(0, 4)}`
+      : `${satLabel(shot.sat)} VIIRS ${day ? "TRUE COLOUR" : "DAY/NIGHT BAND"} · NASA GIBS / EOSDIS`,
+    24 * u,
+    c.height - 22 * u,
+  );
   ctx.textAlign = "right";
   ctx.fillStyle = "#fff";
   ctx.font = `600 ${Math.round(14 * u)}px ui-monospace, SFMono-Regular, Menlo, monospace`;

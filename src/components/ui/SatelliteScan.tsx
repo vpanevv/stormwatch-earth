@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 
 type Props = {
-  /** "NOAA-20" / "NOAA-21": the satellite whose pass is being fetched. */
+  /** "NOAA-20" / "NOAA-21" / "Sentinel-2A"…: the satellite whose pass is being fetched. */
   sat: string;
-  time: "night" | "day";
+  time: "night" | "day" | "close";
   /** What the photo frames: a place's name and coordinates, the Arctic or the whole Earth. */
   target: { name: string; lat?: number; lon?: number; kind: "place" | "arctic" | "world" };
   /** "13 Dec" etc. */
@@ -49,7 +49,8 @@ export function SatelliteScan({ sat, time, target, dayText }: Props) {
   const scanNo = useRef<HTMLSpanElement>(null);
   const reduce = useReducedMotion();
   const [elapsed, setElapsed] = useState(0);
-  const isDay = time === "day";
+  const close = time === "close";
+  const isDay = time !== "night";
 
   // The status steps start again whenever the loader moves on to the other satellite or an older pass.
   useEffect(() => {
@@ -186,8 +187,15 @@ export function SatelliteScan({ sat, time, target, dayText }: Props) {
     };
   }, [isDay, reduce]);
 
-  const status =
-    elapsed < 1.5
+  const status = close
+    ? elapsed < 1.5
+      ? "Looking for the newest clear day"
+      : elapsed < 5
+        ? `Checking the pass of ${dayText} for clouds`
+        : elapsed < 12
+          ? "Receiving 10 m detail"
+          : "Still downloading from Copernicus"
+    : elapsed < 1.5
       ? `Locking on to ${sat}`
       : elapsed < 4
         ? `Receiving the ${isDay ? "daytime" : "night"} pass of ${dayText}`
@@ -226,13 +234,13 @@ export function SatelliteScan({ sat, time, target, dayText }: Props) {
         <div className="absolute left-4 top-3 md:left-6 md:top-4">
           <div className="flex items-center gap-1.5 text-ink">
             <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-            {sat} · VIIRS
+            {sat} · {close ? "MSI" : "VIIRS"}
           </div>
           <div>{isDay ? "True colour" : "Day/Night Band"}</div>
         </div>
         <div className="absolute right-4 top-3 text-right md:right-6 md:top-4">
-          <div>Alt 824 km · 7.4 km/s</div>
-          <div>Swath 3,040 km · {isDay ? "13:30" : "01:30"} local</div>
+          <div>Alt {close ? 786 : 824} km · 7.4 km/s</div>
+          <div>{close ? "Swath 290 km · 10:30" : `Swath 3,040 km · ${isDay ? "13:30" : "01:30"}`} local</div>
         </div>
         <div className="absolute bottom-3 left-4 md:bottom-4 md:left-6">
           <div className="text-ink">Target · {target.name}</div>
@@ -242,7 +250,7 @@ export function SatelliteScan({ sat, time, target, dayText }: Props) {
           <div>
             Scan <span ref={scanNo}>0001</span>
           </div>
-          <div>NASA GIBS</div>
+          <div>{close ? "Copernicus" : "NASA GIBS"}</div>
         </div>
       </div>
 

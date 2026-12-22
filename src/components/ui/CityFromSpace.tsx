@@ -6,18 +6,19 @@ import type { Place } from "@/types/weather";
 import { useAppStore } from "@/store/useAppStore";
 import { usePlaceSearch } from "@/hooks/usePlaceSearch";
 import { selectCoordinates, selectPlace, useMyLocation } from "@/lib/actions";
-import { IconClose, IconCrosshair, IconDayPhoto, IconNightPhoto, IconSearch } from "./icons";
+import { IconClose, IconCloseUp, IconCrosshair, IconDayPhoto, IconNightPhoto, IconSearch } from "./icons";
 import { KIND_LABEL } from "./SearchPanel";
 
 /**
- * "View <city> last night / today from space": NASA's VIIRS photo of the selected place, at the top of its card. Full
- * width, so the whole line shows whatever the place is called.
+ * "View <city> last night / today from space" (NASA's VIIRS) and "up close" (Sentinel-2, its newest clear day), at the
+ * top of the place's card. Full width, so the whole line shows whatever the place is called.
  */
 export function CityPhotoButtons({ name }: { name: string }) {
   const open = useAppStore((s) => s.setNightOpen);
   const rows = [
     { time: "night", text: `View ${name} last night from space`, sub: "NASA VIIRS night photo", Icon: IconNightPhoto },
     { time: "day", text: `View ${name} today from space`, sub: "NASA VIIRS true colour", Icon: IconDayPhoto },
+    { time: "close", text: `See ${name} up close from space`, sub: "Sentinel-2 · newest clear day", Icon: IconCloseUp },
   ] as const;
   return (
     <div className="mt-4 grid gap-2">

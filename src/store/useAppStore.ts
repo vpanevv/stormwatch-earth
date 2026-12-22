@@ -63,9 +63,9 @@ type State = {
   entered: boolean;
   configReady: boolean;
   shareOpen: boolean;
-  /** The NASA photo-from-orbit popup, and whether it shows the night or the day. */
+  /** The photo-from-orbit popup, and whether it shows the night, the day or the place up close (Sentinel-2). */
   nightOpen: boolean;
-  photoTime: "night" | "day";
+  photoTime: "night" | "day" | "close";
   /** The "aurora from space" photo open in the lightbox (an index into SPACE_PHOTOS), or null. */
   spacePhoto: number | null;
   /** "Your city from space": the search popup that ends in the night photo of the place picked. */
@@ -114,8 +114,8 @@ type Actions = {
   leave: () => void;
   setShareOpen: (b: boolean) => void;
   /** Opens (optionally on the night or the day photo) or closes the photo-from-orbit popup. */
-  setNightOpen: (b: boolean, time?: "night" | "day") => void;
-  setPhotoTime: (t: "night" | "day") => void;
+  setNightOpen: (b: boolean, time?: "night" | "day" | "close") => void;
+  setPhotoTime: (t: "night" | "day" | "close") => void;
   setSpacePhoto: (i: number | null) => void;
   setCitySpaceOpen: (b: boolean) => void;
   setAboutOpen: (b: boolean) => void;

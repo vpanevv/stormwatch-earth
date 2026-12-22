@@ -81,4 +81,5 @@ export const FEATURES = [
   "Click anywhere on the globe to see the nearest town and its weather",
   "Share a forecast as an image with yesterday's real NASA satellite view of the place",
   "Last night's photo from NASA's VIIRS satellite of any place, the Arctic's aurora oval or the whole Earth at night, to download",
+  "Any city up close from space: the newest clear photo from the Sentinel-2 satellites, sharp enough to see its streets",
 ];

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useAppStore } from "@/store/useAppStore";
-import { IconClose, IconDayPhoto, IconNightPhoto } from "./icons";
+import { IconClose, IconCloseUp, IconDayPhoto, IconNightPhoto } from "./icons";
 import { Segmented } from "./primitives";
 import { SatelliteScan } from "./SatelliteScan";
 import {
@@ -11,6 +11,7 @@ import {
   arcticHasDay,
   dayLabel,
   exportShot,
+  hasDetail,
   latestDay,
   loadDetail,
   loadNightShot,
@@ -23,23 +24,40 @@ import {
   type NightShot,
   type NightView,
   type PhotoRect,
-  type PhotoTime,
+  type PhotoMode,
 } from "@/lib/nightPhoto";
+import { CLOSE_RATIO, CloseUpError, closeStep, loadCloseShot } from "@/lib/closeUp";
 
 type Detail = { canvas: HTMLCanvasElement; r: PhotoRect; z: number; key: number };
+/** The clock at the place when the satellite passed ("11:28 local"), or UTC while its timezone isn't known. */
+const passTime = (t: number, timeZone?: string) => {
+  try {
+    if (timeZone) return `${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone }).format(t)} local`;
+  } catch {
+    /* unknown zone name */
+  }
+  return `${new Date(t).toISOString().slice(11, 16)} UTC`;
+};
 const half = (z: number) => 0.5 / z;
 const clampC = (v: number, z: number) => Math.min(1 - half(z), Math.max(half(z), v));
 
 /**
  * "Night / Day from orbit": NASA's VIIRS photo of the place, the Arctic or the whole Earth, at night (the Day/Night
- * Band) or by day (true colour), to look at and download.
+ * Band) or by day (true colour), or the place up close from Sentinel-2, to look at and download.
  */
 export function NightPhotoDialog() {
   const open = useAppStore((s) => s.nightOpen);
   const setOpen = useAppStore((s) => s.setNightOpen);
-  const time = useAppStore((s) => s.photoTime);
+  const mode = useAppStore((s) => s.photoTime);
   const setTime = useAppStore((s) => s.setPhotoTime);
   const place = useAppStore((s) => s.selection);
+  // Up close needs a place; without one it is the day photo.
+  const time: PhotoMode = mode === "close" && !place ? "day" : mode;
+  const close = time === "close";
+  const nasa = time === "night" ? "night" : "day";
+  /** Up close there is no clear photo older / newer than this day. */
+  const [ends, setEnds] = useState<{ first: string | null; last: string | null }>({ first: null, last: null });
+  const stepping = useRef<AbortController | null>(null);
   const [view, setView] = useState<NightView>("world");
   const [day, setDay] = useState<string | null>(null);
   const [shot, setShot] = useState<NightShot | null>(null);
@@ -48,6 +66,7 @@ export function NightPhotoDialog() {
   const [note, setNote] = useState("");
   const [trying, setTrying] = useState<{ sat: string; day: string } | null>(null);
   const [reveal, setReveal] = useState(0);
+  const timeZone = useAppStore((s) => s.weather.data?.timezone);
   const reduce = useReducedMotion();
   const host = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
@@ -76,14 +95,15 @@ export function NightPhotoDialog() {
   // Switching between night and day starts again from the newest photo; the Arctic has no day in its winter.
   useEffect(() => {
     setDay(null);
-    if (time === "day" && view === "arctic" && !arcticHasDay(latestDay("day"))) setView(place ? "place" : "world");
+    if (close) setView("place");
+    else if (time === "day" && view === "arctic" && !arcticHasDay(latestDay("day"))) setView(place ? "place" : "world");
   }, [time]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A place in polar night has no daytime photo: say so instead of fetching a black frame.
   const dark = time === "day" && view === "place" && !!place && polarNight(place.lat, day ?? latestDay("day"));
 
   useEffect(() => {
-    if (!open || (view === "place" && !place)) return;
+    if (!open || (view === "place" && !place) || (close && view !== "place")) return;
     if (dark) {
       setShot(null);
       setBusy(false);
@@ -94,20 +114,25 @@ export function NightPhotoDialog() {
     setBusy(true);
     setErr("");
     setTrying(null);
-    loadNightShot(view, place, day, ctl.signal, time, (sat, d) => !ctl.signal.aborted && setTrying({ sat: satLabel(sat), day: d }))
+    const onTry = (sat: string, d: string) => !ctl.signal.aborted && setTrying({ sat: satLabel(sat), day: d });
+    (close ? loadCloseShot(place!, day, ctl.signal, onTry) : loadNightShot(view, place, day, ctl.signal, nasa, onTry))
       .then((s) => {
         if (ctl.signal.aborted) return;
+        if (close && !day) setEnds({ first: null, last: s.day });
         setShot(s);
         setReveal((r) => r + 1);
       })
-      .catch(() => {
+      .catch((e) => {
         if (ctl.signal.aborted) return;
         setShot(null);
+        if (close) return setErr(e instanceof CloseUpError ? e.message : "Couldn’t reach the Sentinel-2 archive — try again in a minute");
         setErr(day ? `NASA has no ${time === "day" ? "daytime" : "night"} pass here for that day` : "Couldn’t reach NASA’s imagery — try again in a minute");
       })
       .finally(() => !ctl.signal.aborted && setBusy(false));
     return () => ctl.abort();
-  }, [open, view, place, day, time, dark]);
+  }, [open, view, place, day, time, dark]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving a photo also leaves the search for the one before or after it.
+  useEffect(() => () => stepping.current?.abort(), [open, place, time]);
 
   useEffect(() => {
     const el = host.current;
@@ -117,7 +142,7 @@ export function NightPhotoDialog() {
       const c = shot.canvas;
       c.className = "block h-full w-full object-contain";
       c.setAttribute("role", "img");
-      c.setAttribute("aria-label", `${shot.title} ${shot.time === "day" ? "by day" : "at night"} from orbit, ${dayLabel(shot.day)}`);
+      c.setAttribute("aria-label", `${shot.title} ${shot.time === "close" ? "up close" : shot.time === "day" ? "by day" : "at night"} from orbit, ${dayLabel(shot.day)}`);
       el.appendChild(c);
     }
   }, [shot, open]);
@@ -151,7 +176,7 @@ export function NightPhotoDialog() {
   const current = shot && shot.time === time ? shot : null;
   // Where the place is on the photo: a tiny pin and its name, since from 824 km up a city is only a patch of light.
   const pin = current ? pinOn(view === "place" && !place ? "world" : view, place, current.time) : null;
-  const shown = current?.day ?? day ?? latestDay(time);
+  const shown = current?.day ?? day ?? latestDay(nasa);
 
   const maxZ = current && size.h ? maxZoom(current, size.h) : 1;
   const x0 = center.x - half(zoom);
@@ -177,7 +202,7 @@ export function NightPhotoDialog() {
 
   // Once the view settles, fetch just the part in view (with a margin to pan into) at the screen's own resolution.
   useEffect(() => {
-    if (!current || zoom <= 1 || !size.w) return;
+    if (!current || zoom <= 1 || !size.w || !hasDetail(current)) return;
     const vis = { x0: center.x - half(zoom), y0: center.y - half(zoom), x1: center.x + half(zoom), y1: center.y + half(zoom) };
     const d = detailRef.current;
     if (d && d.z >= zoom && d.r.x0 <= vis.x0 + 1e-6 && d.r.y0 <= vis.y0 + 1e-6 && d.r.x1 >= vis.x1 - 1e-6 && d.r.y1 >= vis.y1 - 1e-6) return;
@@ -233,11 +258,29 @@ export function NightPhotoDialog() {
     if (zoom >= maxZ) return zoomTo(1);
     zoomTo(zoom * 2, { x: x0 + sx / zoom, y: y0 + sy / zoom, sx, sy });
   };
-  const canNext = shown < latestDay(time);
-  const canPrev = shown > shiftDay(latestDay(time), -OLDEST_BACK);
+  const canNext = close ? !!current && !!ends.last && shown < ends.last : shown < latestDay(nasa);
+  const canPrev = close ? !!current && shown !== ends.first : shown > shiftDay(latestDay(nasa), -OLDEST_BACK);
   const step = (n: number) => {
     if ((n > 0 && !canNext) || (n < 0 && !canPrev)) return;
-    setDay(shiftDay(shown, n));
+    if (!close) return setDay(shiftDay(shown, n));
+    if (busy) return;
+    // Up close: on to the next day without cloud over the place, which takes a moment to find.
+    const ctl = (stepping.current = new AbortController());
+    setTrying(null);
+    setBusy(true);
+    closeStep(place!, shown, n, ctl.signal)
+      .then((d) => {
+        if (ctl.signal.aborted) return;
+        if (d) return setDay(d);
+        setBusy(false);
+        setEnds((e) => (n < 0 ? { ...e, first: shown } : { ...e, last: shown }));
+        flash(n < 0 ? "No older clear photo" : "No newer clear photo");
+      })
+      .catch(() => {
+        if (ctl.signal.aborted) return;
+        setBusy(false);
+        flash("Couldn’t reach the archive");
+      });
   };
 
   useEffect(() => {
@@ -278,8 +321,8 @@ export function NightPhotoDialog() {
     try {
       const { blob, name } = await exportShot(shot, pin);
       const file = new File([blob], name, { type: "image/jpeg" });
-      const when = shot.time === "day" ? "by day" : "at night";
-      const data: ShareData = { title: `${shot.title} ${when} from orbit`, text: `${shot.title} ${when}, from NASA’s VIIRS satellite`, url: "https://stormwatch.earth", files: [file] };
+      const when = shot.time === "close" ? "up close" : shot.time === "day" ? "by day" : "at night";
+      const data: ShareData = { title: `${shot.title} ${when} from orbit`, text: `${shot.title} ${when}, from ${shot.time === "close" ? "the Sentinel-2 satellite" : "NASA’s VIIRS satellite"}`, url: "https://stormwatch.earth", files: [file] };
       if (navigator.canShare && !navigator.canShare(data)) delete data.files;
       await navigator.share(data);
     } catch {
@@ -288,16 +331,16 @@ export function NightPhotoDialog() {
   };
   const canShare = typeof navigator !== "undefined" && "share" in navigator && window.matchMedia("(pointer: coarse)").matches;
 
-  const isDay = time === "day";
+  const isDay = time !== "night";
   const moonlit = view === "place" && !!place && place.lat >= 55;
   const ready = !!shot && !busy;
-  const ratio = nightRatio(view === "place" && !place ? "world" : view, place, time);
+  const ratio = close ? CLOSE_RATIO : nightRatio(view === "place" && !place ? "world" : view, place, nasa);
   const options: { value: NightView; label: string }[] = [
     ...(place ? [{ value: "place" as const, label: place.name.toUpperCase().slice(0, 18) }] : []),
     ...(!isDay || arcticHasDay(shown) ? [{ value: "arctic" as const, label: "ARCTIC" }] : []),
     { value: "world", label: "WHOLE EARTH" },
   ];
-  const Icon = isDay ? IconDayPhoto : IconNightPhoto;
+  const Icon = close ? IconCloseUp : isDay ? IconDayPhoto : IconNightPhoto;
 
   return (
     <AnimatePresence>
@@ -312,7 +355,7 @@ export function NightPhotoDialog() {
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label={isDay ? "Day photo from orbit" : "Night photo from orbit"}
+            aria-label={close ? "Close-up photo from orbit" : isDay ? "Day photo from orbit" : "Night photo from orbit"}
             initial={{ y: 16, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 10, opacity: 0 }}
@@ -321,7 +364,7 @@ export function NightPhotoDialog() {
           >
             <div className="mb-3 flex items-center gap-3">
               <Icon width={20} height={20} className="text-accent" />
-              <span className="label !text-[11px] !text-ink">{isDay ? "Day" : "Night"} from orbit</span>
+              <span className="label !text-[11px] !text-ink">{close ? "Up close" : isDay ? "Day" : "Night"} from orbit</span>
               <span className="h-px flex-1 bg-white/10" />
               <button ref={closeBtn} onClick={() => setOpen(false)} aria-label="Close" className="p-1 text-mute hover:text-ink">
                 <IconClose width={18} height={18} />
@@ -330,25 +373,26 @@ export function NightPhotoDialog() {
 
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Segmented<PhotoTime>
-                  label="Night or day"
+                <Segmented<PhotoMode>
+                  label="Night, day or up close"
                   value={time}
                   onChange={setTime}
                   options={[
                     { value: "night", label: "NIGHT" },
                     { value: "day", label: "DAY" },
+                    ...(place ? [{ value: "close" as const, label: "UP CLOSE" }] : []),
                   ]}
                 />
-                <Segmented<NightView> label="View" value={view} onChange={setView} options={options} />
+                {!close && <Segmented<NightView> label="View" value={view} onChange={setView} options={options} />}
               </div>
-              <div className="flex items-center border border-line font-mono text-[11px] text-ink" role="group" aria-label="Night">
-                <button onClick={() => step(-1)} disabled={!canPrev || busy} aria-label="Night before" className="px-2.5 py-1 text-mute hover:text-ink disabled:opacity-30">
+              <div className="flex items-center border border-line font-mono text-[11px] text-ink" role="group" aria-label={close ? "Clear day" : "Day"}>
+                <button onClick={() => step(-1)} disabled={!canPrev || busy} aria-label={close ? "Clear day before" : isDay ? "Day before" : "Night before"} className="px-2.5 py-1 text-mute hover:text-ink disabled:opacity-30">
                   ‹
                 </button>
                 <span className="min-w-[96px] px-1 text-center tracking-wide" aria-live="polite">
-                  {dayLabel(shown)}
+                  {close && !current ? "…" : dayLabel(shown)}
                 </span>
-                <button onClick={() => step(1)} disabled={!canNext || busy} aria-label="Night after" className="px-2.5 py-1 text-mute hover:text-ink disabled:opacity-30">
+                <button onClick={() => step(1)} disabled={!canNext || busy} aria-label={close ? "Clear day after" : isDay ? "Day after" : "Night after"} className="px-2.5 py-1 text-mute hover:text-ink disabled:opacity-30">
                   ›
                 </button>
               </div>
@@ -438,7 +482,7 @@ export function NightPhotoDialog() {
               {sharpening && !busy && (
                 <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1.5 bg-[rgba(4,6,12,0.8)] px-2 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-mute">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-                  Sharpening from NASA
+                  Sharpening from {close ? "Copernicus" : "NASA"}
                 </div>
               )}
               {/* The scan line that develops the photo as it arrives. */}
@@ -469,16 +513,22 @@ export function NightPhotoDialog() {
                   ) : err && !busy ? (
                     <>
                       <div className="label px-6 text-center !text-amber-300">{err}</div>
-                      {canPrev && (
-                        <button onClick={() => step(-1)} className="label border border-line px-3 py-1.5 hover:!text-ink">
-                          Try the night before
+                      {close ? (
+                        <button onClick={() => setTime("day")} className="label border border-line px-3 py-1.5 hover:!text-ink">
+                          See the wide day photo
                         </button>
+                      ) : (
+                        canPrev && (
+                          <button onClick={() => step(-1)} className="label border border-line px-3 py-1.5 hover:!text-ink">
+                            Try the {isDay ? "day" : "night"} before
+                          </button>
+                        )
                       )}
                     </>
                   ) : (
                     <SatelliteScan
                       key={`${time}-${view}`}
-                      sat={trying?.sat ?? "NOAA-20"}
+                      sat={trying?.sat ?? (close ? "Sentinel-2" : "NOAA-20")}
                       time={time}
                       dayText={dayLabel(trying?.day ?? shown)}
                       target={
@@ -496,15 +546,29 @@ export function NightPhotoDialog() {
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 font-mono text-[10px] text-faint">
               <span>
-                {current
-                  ? isDay
-                    ? `${satLabel(current.sat)} VIIRS true colour · ${dayLabel(current.day)} · ~1:30 pm local`
-                    : `${satLabel(current.sat)} VIIRS Day/Night Band · night of ${dayLabel(current.day)} · ~1:30 am local`
-                  : isDay
-                    ? "VIIRS Corrected Reflectance, true colour"
-                    : "VIIRS Day/Night Band"}
+                {close
+                  ? current
+                    ? `${current.sat} · 10 m per pixel · ${dayLabel(current.day)}, ${passTime(current.takenAt!, timeZone)}`
+                    : "Sentinel-2, true colour, 10 m per pixel"
+                  : current
+                    ? isDay
+                      ? `${satLabel(current.sat)} VIIRS true colour · ${dayLabel(current.day)} · ~1:30 pm local`
+                      : `${satLabel(current.sat)} VIIRS Day/Night Band · night of ${dayLabel(current.day)} · ~1:30 am local`
+                    : isDay
+                      ? "VIIRS Corrected Reflectance, true colour"
+                      : "VIIRS Day/Night Band"}
               </span>
-              {current && current.gaps > 0.12 && <span>{isDay ? "Black areas: not yet passed over, or no daylight" : "Black wedges: gaps between the satellite’s passes"}</span>}
+              {current && close && (
+                <span>
+                  {(current.cloud ?? 0) > 0.08
+                    ? `Clearest recent pass, ${Math.round(current.cloud! * 100)}% cloud`
+                    : ends.last === current.day
+                      ? "Newest clear pass"
+                      : "Earlier clear pass"}
+                  {` · ${Math.round(16 / zoom)} km across`}
+                </span>
+              )}
+              {current && !close && current.gaps > 0.12 && <span>{isDay ? "Black areas: not yet passed over, or no daylight" : "Black wedges: gaps between the satellite’s passes"}</span>}
             </div>
 
             <div className={`mt-3 grid gap-2 ${canShare ? "grid-cols-2 md:grid-cols-3" : "grid-cols-1 md:grid-cols-2"}`}>
@@ -525,19 +589,21 @@ export function NightPhotoDialog() {
                 </button>
               )}
               <a
-                href={shot?.worldview ?? "https://worldview.earthdata.nasa.gov/"}
+                href={current?.worldview ?? (close ? "https://browser.dataspace.copernicus.eu/" : "https://worldview.earthdata.nasa.gov/")}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`border border-line px-4 py-3.5 text-center font-mono text-[12px] uppercase tracking-[0.2em] text-ink transition-colors hover:border-white/30 ${
                   canShare ? "col-span-2 md:col-span-1" : ""
                 }`}
               >
-                Explore on NASA ↗
+                {close ? "Explore on Copernicus ↗" : "Explore on NASA ↗"}
               </a>
             </div>
 
             <p className="mt-4 text-[13px] leading-relaxed text-mute">
-              {isDay
+              {close
+                ? "The European Union’s Sentinel-2 satellites pass every few days, 786 km up, and see details 10 metres across: streets, blocks, parks, runways. It opens on the newest day the sky here was clear, which can be days or weeks ago; ‹ goes back through earlier clear days."
+                : isDay
                 ? "True colour, close to what your eye would see from orbit: clouds, snow and ice, deserts, forests, smoke and dust. Stitched from the satellite’s daytime passes, around 1:30 pm local time; the pale stripes over the sea are sun glint."
                 : view === "arctic"
                 ? "The pale ring around the pole is the aurora oval: the northern lights, as the satellite caught them through the night. Towns glow amber below it, moonlit cloud and ice show grey."
@@ -547,7 +613,7 @@ export function NightPhotoDialog() {
             </p>
 
             <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-faint">
-              <span>Imagery: NASA GIBS / EOSDIS · NOAA-20 / NOAA-21</span>
+              <span>{close ? `Contains modified Copernicus Sentinel data ${shown.slice(0, 4)}` : "Imagery: NASA GIBS / EOSDIS · NOAA-20 / NOAA-21"}</span>
               <span aria-live="polite" className="text-emerald-300">
                 {note}
               </span>
