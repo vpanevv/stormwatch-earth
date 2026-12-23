@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildSatellite, canvas, rng } from "./satelliteModel";
 
 /**
  * The satellite on the photo's loading screen: a small 3D scene of the spacecraft flying in over the real map, stopping
@@ -25,247 +26,18 @@ export type SceneOptions = {
 const RAD = Math.PI / 180;
 /** Both orbits lean about 13° off the meridian here, and fly at ~0.125 Earth radii. */
 const TRACK_LEAN = 13 * RAD;
-const ALTITUDE = 0.125;
+const ALTITUDE = 0.112;
 /** Metres of spacecraft to Earth radii: far larger than life, or it would be a dot. */
-const MODEL_SCALE = 0.0155;
+const MODEL_SCALE = 0.016;
+/** Where it hangs seen from the target: to the right and beyond, so its dish looks down at the place and towards us. */
+const ASIDE = 0.046;
+const BEYOND = 0.05;
 /** Half the strip on the ground (radians): VIIRS's real 3,040 km; Sentinel-2's 290 km drawn twice as wide, to be seen. */
 const SWATH = { noaa: 0.238, sentinel: 0.046 };
 const SWEEP_S = 3.4;
 const SWEEP_HALF = 0.1;
 
 const TEX = "/textures/";
-
-// ── Materials drawn on canvases ─────────────────────────────────────────────────────────────────────────────
-function canvas(w: number, h: number) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  return c;
-}
-
-/** Repeatable random numbers, so the spacecraft looks the same every time. */
-function rng(seed: number) {
-  return () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-}
-
-/** Crinkled thermal foil: flat facets meeting at creases, each tilted its own way (a tileable normal map). */
-function foilNormals() {
-  const N = 192;
-  const rand = rng(41);
-  const pts = Array.from({ length: 210 }, () => ({ x: rand() * N, y: rand() * N, nx: (rand() - 0.5) * 0.52, ny: (rand() - 0.5) * 0.52 }));
-  const c = canvas(N, N);
-  const ctx = c.getContext("2d")!;
-  const img = ctx.createImageData(N, N);
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      let d1 = 1e9, d2 = 1e9, a = pts[0], b = pts[0];
-      for (const p of pts) {
-        let dx = Math.abs(p.x - x), dy = Math.abs(p.y - y);
-        if (dx > N / 2) dx = N - dx;
-        if (dy > N / 2) dy = N - dy;
-        const d = dx * dx + dy * dy * 0.6;
-        if (d < d1) {
-          d2 = d1;
-          b = a;
-          d1 = d;
-          a = p;
-        } else if (d < d2) {
-          d2 = d;
-          b = p;
-        }
-      }
-      const k = Math.min(0.5, (Math.sqrt(d2) - Math.sqrt(d1)) * 0.22); // soft at the crease
-      const nx = a.nx * (0.5 + k) + b.nx * (0.5 - k), ny = a.ny * (0.5 + k) + b.ny * (0.5 - k);
-      const i = (y * N + x) * 4;
-      img.data[i] = 128 + nx * 127;
-      img.data[i + 1] = 128 + ny * 127;
-      img.data[i + 2] = 255 * Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
-      img.data[i + 3] = 255;
-    }
-  ctx.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
-/** One solar panel: rows of near-black blue cells with clipped corners, silver tracks between them. */
-function solarCells(cols: number, rows: number) {
-  const S = 34;
-  const c = canvas(cols * S, rows * S);
-  const ctx = c.getContext("2d")!;
-  const rand = rng(7);
-  ctx.fillStyle = "#4b525c";
-  ctx.fillRect(0, 0, c.width, c.height);
-  for (let y = 0; y < rows; y++)
-    for (let x = 0; x < cols; x++) {
-      const l = 0.8 + rand() * 0.45;
-      const g = ctx.createLinearGradient(x * S, y * S, (x + 1) * S, (y + 1) * S);
-      g.addColorStop(0, `rgb(${24 * l},${46 * l},${118 * l})`);
-      g.addColorStop(1, `rgb(${12 * l},${24 * l},${74 * l})`);
-      ctx.fillStyle = g;
-      const x0 = x * S + 1.4, y0 = y * S + 1.4, x1 = (x + 1) * S - 1.4, y1 = (y + 1) * S - 1.4, k = 5;
-      ctx.beginPath();
-      ctx.moveTo(x0 + k, y0);
-      ctx.lineTo(x1 - k, y0);
-      ctx.lineTo(x1, y0 + k);
-      ctx.lineTo(x1, y1 - k);
-      ctx.lineTo(x1 - k, y1);
-      ctx.lineTo(x0 + k, y1);
-      ctx.lineTo(x0, y1 - k);
-      ctx.lineTo(x0, y0 + k);
-      ctx.fill();
-      ctx.fillStyle = "rgba(150,170,200,0.16)";
-      for (const f of [0.33, 0.67]) ctx.fillRect(x * S + S * f, y0, 0.9, S - 2.8);
-    }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 16;
-  return t;
-}
-
-// ── The spacecraft ──────────────────────────────────────────────────────────────────────────────────────────
-/** Built in metres: +y away from the Earth, +z the way it flies, +x towards the solar array. */
-function buildSatellite(kind: SatelliteKind) {
-  const root = new THREE.Group();
-  const normals = foilNormals();
-  const foil = (color: number, roughness: number, repeat: number, depth = 1) => {
-    const n = normals.clone();
-    n.repeat.set(repeat, repeat);
-    n.needsUpdate = true;
-    return new THREE.MeshStandardMaterial({ color, metalness: 1, roughness, normalMap: n, normalScale: new THREE.Vector2(depth, depth) });
-  };
-  const gold = foil(0xe0a044, 0.36, 1.1);
-  const amber = foil(0xc07c30, 0.38, 1.3);
-  const silver = foil(0xcfd4db, 0.36, 1.2, 0.8);
-  const black = foil(0x34363d, 0.45, 1.3, 0.9);
-  const white = new THREE.MeshStandardMaterial({ color: 0xe8eaec, metalness: 0.05, roughness: 0.55 });
-  const metal = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.95, roughness: 0.35 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x0b0c10, metalness: 0.3, roughness: 0.7 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x1a1030, metalness: 1, roughness: 0.06 });
-  const back = new THREE.MeshStandardMaterial({ color: 0x1b1c20, metalness: 0.2, roughness: 0.65 });
-
-  const add = (g: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], x: number, y: number, z: number, parent: THREE.Object3D = root) => {
-    const o = new THREE.Mesh(g, m);
-    o.position.set(x, y, z);
-    o.castShadow = o.receiveShadow = true;
-    parent.add(o);
-    return o;
-  };
-  const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-  const tube = (r: number, l: number, r2 = r) => new THREE.CylinderGeometry(r, r2, l, 28);
-  /** A strut between two points. */
-  const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number, parent: THREE.Object3D = root) => {
-    const o = add(tube(r, a.distanceTo(b)), metal, 0, 0, 0, parent);
-    o.position.copy(a).lerp(b, 0.5);
-    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-    return o;
-  };
-
-  let wingAt: THREE.Vector3;
-  let panels: number, panelW: number, panelD: number;
-  const lens = new THREE.Vector3();
-
-  if (kind === "sentinel") {
-    // Sentinel-2: a tall body in gold and black foil, the camera (MSI) underneath, one wing of three panels.
-    add(box(1.75, 1.5, 2.5), gold, 0, 0.35, 0);
-    add(box(1.79, 0.62, 2.1), black, 0, -0.72, 0.08);
-    add(box(1.83, 0.06, 2.56), metal, 0, -0.41, 0);
-    add(box(1.83, 0.05, 2.56), metal, 0, 1.11, 0);
-    // Taped seams between the blankets.
-    for (const z of [-0.62, 0.62]) add(box(1.77, 1.5, 0.025), amber, 0, 0.35, z);
-    for (const x of [0.36]) add(box(0.025, 1.5, 2.52), amber, x, 0.35, 0);
-    add(box(1.77, 0.025, 2.52), amber, 0, 0.72, 0);
-    // Radiators on the cold side, and one facing us.
-    add(box(0.05, 1.0, 1.7), white, -0.9, 0.36, 0);
-    add(box(0.95, 0.72, 0.04), white, -0.22, 0.5, 1.27);
-    add(box(0.95, 0.72, 0.04), white, -0.22, 0.5, -1.27);
-    // The camera: a black baffle with the dark opening looking down.
-    add(box(1.2, 0.42, 1.25), dark, 0.1, -1.2, 0.2);
-    add(box(0.95, 0.03, 0.62), glass, 0.1, -1.42, 0.2);
-    lens.set(0.1, -1.44, 0.2);
-    // Star trackers on top, tilted out to the sky.
-    for (const [x, z, a] of [[-0.45, 0.5, 0.5], [-0.05, 0.62, 0.25], [-0.45, -0.1, -0.4]]) {
-      const s = add(tube(0.11, 0.42, 0.15), white, x, 1.35, z);
-      s.rotation.set(a, 0, 0.45);
-      add(tube(0.085, 0.02), dark, 0, 0.21, 0, s);
-    }
-    // The laser link to the relay satellites, and radio antennas.
-    add(tube(0.2, 0.2), metal, 0.45, 1.22, -0.7);
-    add(new THREE.SphereGeometry(0.22, 24, 16), white, 0.45, 1.45, -0.7);
-    const horn = add(new THREE.CylinderGeometry(0.17, 0.06, 0.34, 24, 1, true), metal, -0.62, -1.18, 0.85);
-    horn.rotation.x = Math.PI;
-    rod(new THREE.Vector3(-0.62, -1.1, -0.7), new THREE.Vector3(-0.62, -1.62, -0.7), 0.03);
-    add(tube(0.07, 0.16), white, -0.62, -1.68, -0.7);
-    rod(new THREE.Vector3(-0.7, 1.1, -1.05), new THREE.Vector3(-0.7, 1.75, -1.05), 0.022);
-    wingAt = new THREE.Vector3(0.88, 0.5, 0);
-    panels = 3;
-    panelW = 1.72;
-    panelD = 2.3;
-  } else {
-    // NOAA-20 / 21: a long silver bus with its instruments along the deck, and one wing of five panels.
-    add(box(1.8, 1.35, 3.6), silver, 0, 0.25, 0);
-    add(box(1.86, 0.07, 3.66), metal, 0, 0.94, 0);
-    add(box(1.86, 0.07, 3.66), metal, 0, -0.45, 0);
-    add(box(1.2, 0.75, 0.05), white, 0, 0.3, 1.83);
-    add(box(1.2, 0.75, 0.05), white, 0, 0.3, -1.83);
-    add(box(0.05, 0.85, 1.2), white, -0.92, 0.25, 0.7);
-    for (const z of [-1.1, -0.2, 0.75]) add(box(1.82, 1.35, 0.025), metal, 0, 0.25, z);
-    add(box(1.82, 0.025, 3.62), metal, 0, 0.55, 0);
-    // VIIRS, with its rotating telescope behind the opening.
-    add(box(1.25, 0.78, 1.05), gold, -0.1, -0.86, 1.05);
-    add(box(0.8, 0.05, 0.5), dark, -0.1, -1.27, 1.05);
-    const scope = add(tube(0.2, 0.62), glass, -0.1, -1.24, 1.05);
-    scope.rotation.z = Math.PI / 2;
-    lens.set(-0.1, -1.4, 1.05);
-    // The other sounders.
-    add(box(0.95, 0.7, 0.75), amber, 0.25, -0.82, -0.02);
-    add(box(0.5, 0.05, 0.4), dark, 0.25, -1.19, -0.02);
-    add(box(0.8, 0.52, 0.7), silver, -0.35, -0.73, -0.95);
-    const drum = add(tube(0.24, 0.6), white, -0.35, -1.08, -0.95);
-    drum.rotation.z = Math.PI / 2;
-    // The dish that sends everything down.
-    const boom = new THREE.Vector3(0.55, -1.15, -1.45);
-    rod(new THREE.Vector3(0.55, -0.4, -1.45), boom, 0.045);
-    const pts = Array.from({ length: 12 }, (_, i) => new THREE.Vector2((i / 11) * 0.5, (i / 11) ** 2 * 0.2));
-    const dishMat = white.clone();
-    dishMat.side = THREE.DoubleSide;
-    const dish = add(new THREE.LatheGeometry(pts, 36), dishMat, boom.x, boom.y, boom.z);
-    dish.rotation.set(Math.PI - 0.25, 0, 0.2);
-    add(tube(0.03, 0.34), metal, 0, 0.17, 0, dish);
-    add(new THREE.SphereGeometry(0.06, 16, 12), metal, 0, 0.36, 0, dish);
-    for (const z of [1.2, 0.8]) {
-      const s = add(tube(0.12, 0.4, 0.16), white, -0.5, 1.15, z);
-      s.rotation.set(0.35, 0, 0.5);
-      add(tube(0.09, 0.02), dark, 0, 0.2, 0, s);
-    }
-    rod(new THREE.Vector3(0.6, 0.95, -1.5), new THREE.Vector3(0.6, 1.6, -1.5), 0.025);
-    wingAt = new THREE.Vector3(0.9, 0.35, -0.6);
-    panels = 5;
-    panelW = 1.42;
-    panelD = 2.05;
-  }
-
-  // The solar array: turns about its own axis to face the sun.
-  const wing = new THREE.Group();
-  wing.position.copy(wingAt);
-  root.add(wing);
-  const cells = new THREE.MeshStandardMaterial({ map: solarCells(Math.round(panelW * 6), Math.round(panelD * 6)), metalness: 0.55, roughness: 0.24 });
-  const yoke = 0.85;
-  add(tube(0.13, 0.26), metal, 0.1, 0, 0, wing).rotation.z = Math.PI / 2;
-  rod(new THREE.Vector3(0.2, 0, 0), new THREE.Vector3(yoke, 0, panelD * 0.34), 0.035, wing);
-  rod(new THREE.Vector3(0.2, 0, 0), new THREE.Vector3(yoke, 0, -panelD * 0.34), 0.035, wing);
-  rod(new THREE.Vector3(yoke, 0, panelD * 0.36), new THREE.Vector3(yoke, 0, -panelD * 0.36), 0.03, wing);
-  for (let i = 0; i < panels; i++) {
-    const x = yoke + 0.06 + panelW / 2 + i * (panelW + 0.07);
-    // Only the side facing the sun (+y) has cells.
-    add(box(panelW, 0.045, panelD), [back, back, cells, back, back, back], x, 0, 0, wing);
-    if (i) for (const z of [-0.3, 0.3]) add(box(0.12, 0.07, 0.1), metal, x - panelW / 2 - 0.035, 0, z * panelD, wing);
-  }
-  return { root, wing, lens };
-}
 
 // ── The Earth below ─────────────────────────────────────────────────────────────────────────────────────────
 const earthVertex = /* glsl */ `
@@ -501,7 +273,7 @@ export function startSatelliteScene(host: HTMLElement, o: SceneOptions): () => v
   scene.environmentIntensity = o.night ? 1.5 : 1;
   const key = new THREE.DirectionalLight(o.night ? 0xa9c1ff : 0xfff1dc, o.night ? 1.5 : 4.2);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.setScalar(small ? 1024 : 2048);
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.0004;
   const sc = key.shadow.camera;
@@ -509,7 +281,10 @@ export function startSatelliteScene(host: HTMLElement, o: SceneOptions): () => v
   sc.right = sc.top = 0.13;
   sc.near = 0.1;
   sc.far = 1;
-  scene.add(key, key.target);
+  // Cold light from the far side draws the craft's outline against space.
+  const edge = new THREE.DirectionalLight(0x7fb0ff, o.night ? 1.1 : 0.9);
+  edge.position.set(-0.7, 0.25, -0.65);
+  scene.add(key, key.target, edge);
 
   // Stars.
   const rand = rng(97);
@@ -587,11 +362,11 @@ export function startSatelliteScene(host: HTMLElement, o: SceneOptions): () => v
   air.position.copy(centre);
   scene.add(air);
 
-  const { root: craft, wing, lens } = buildSatellite(o.kind);
+  const { root: craft, wings, feed, lamps } = buildSatellite();
   craft.scale.setScalar(MODEL_SCALE);
   scene.add(craft);
 
-  // The beam: a fan from the lens to the line on the ground, rebuilt as both move.
+  // The beam: a fan from the dish's feed to the line on the ground, rebuilt as both move.
   const FAN = 48, DEEP = 10;
   const fan = new THREE.BufferGeometry();
   const fp = new Float32Array((FAN + 1) * (DEEP + 1) * 3);
@@ -620,14 +395,14 @@ export function startSatelliteScene(host: HTMLElement, o: SceneOptions): () => v
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // Square (the Arctic) and very wide (the whole Earth) frames keep the satellite whole.
-    camera.fov = camera.aspect < 1.35 ? 44 : camera.aspect > 2 ? 33 : 36;
+    camera.fov = camera.aspect < 1.35 ? 44 : camera.aspect > 2 ? 37 : 36;
     camera.updateProjectionMatrix();
   };
   size();
 
   const pos = new THREE.Vector3(), u = new THREE.Vector3(), f = new THREE.Vector3(), r = new THREE.Vector3(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const basis = new THREE.Matrix4();
-  const look = new THREE.Vector3();
+  const look = new THREE.Vector3(), aim = new THREE.Vector3();
   const fades = { base: 0, detail: 0, clouds: 0 };
   const loaded = { base: false, detail: false, clouds: false };
 
@@ -641,29 +416,36 @@ export function startSatelliteScene(host: HTMLElement, o: SceneOptions): () => v
     // Flies in, slows over the target and stays with it (or keeps going, for the whole Earth).
     const from = down ? -0.5 : -0.3;
     const arrive = Math.exp(-t / 1.15) * (1 + t / 1.15);
-    const a = from * arrive + 0.012 * Math.sin(t * 0.5) * (1 - arrive);
-    u.copy(up).multiplyScalar(Math.cos(a)).addScaledVector(track, Math.sin(a));
-    f.copy(up).multiplyScalar(-Math.sin(a)).addScaledVector(track, Math.cos(a));
-    pos.copy(centre).addScaledVector(u, 1 + ALTITUDE);
-    r.crossVectors(u, f);
-    // The array points to screen right, whichever way it flies.
-    const flip = r.x < 0 ? -1 : 1;
-    basis.makeBasis(r.multiplyScalar(flip), u, v.copy(f).multiplyScalar(flip));
-    craft.position.copy(pos);
-    craft.quaternion.setFromRotationMatrix(basis);
-    craft.rotateX(Math.sin(t * 0.7) * 0.02);
-    craft.rotateZ(Math.sin(t * 0.53 + 1) * 0.025);
-    craft.updateMatrixWorld();
-    // Turn the array towards the sun about its long axis.
-    v.copy(sun).applyQuaternion(craft.quaternion.clone().invert());
-    wing.rotation.x = Math.atan2(v.z, v.y) + Math.sin(t * 0.31) * 0.05;
-    key.target.position.copy(pos);
-    key.position.copy(pos).addScaledVector(sun, 0.5);
+    const beyond = down ? -BEYOND : BEYOND;
+    const a = from * arrive + beyond + 0.01 * Math.sin(t * 0.5) * (1 - arrive);
+    const side = ASIDE * Math.min(1, camera.aspect / 1.6) * (cross.x < 0 ? -1 : 1);
+    pos.copy(up).multiplyScalar(Math.cos(a)).addScaledVector(track, Math.sin(a)).addScaledVector(cross, side).normalize().multiplyScalar(1 + ALTITUDE).add(centre);
 
     // The scan, once it is nearly there.
     const on = o.still ? 1 : smooth(1.7, 2.6, t);
-    const p = o.still ? 0.68 : ((t - 1.7) / SWEEP_S + 1) % 1;
+    const p = o.still ? 0.62 : ((t - 1.7) / SWEEP_S + 1) % 1;
     const s = -SWEEP_HALF + p * 2 * SWEEP_HALF;
+
+    // The dish looks a little to our side of the target and leans after the scan; the wings spread square to that.
+    aim.set(0, 0, 0.055).addScaledVector(track, 0.022 * Math.sin((p - 0.25) * Math.PI * 2) * on);
+    u.copy(pos).sub(aim).normalize();
+    r.set(0.8, -0.24, 0.52).addScaledVector(u, -(0.8 * u.x - 0.24 * u.y + 0.52 * u.z)).normalize();
+    f.crossVectors(r, u);
+    craft.position.copy(pos);
+    craft.quaternion.setFromRotationMatrix(basis.makeBasis(r, u, f));
+    craft.rotateY(Math.sin(t * 0.37) * 0.07);
+    craft.rotateZ(Math.sin(t * 0.53 + 1) * 0.02);
+    craft.updateMatrixWorld();
+    // The wings lean towards the sun about their long axis.
+    v.copy(sun).applyQuaternion(craft.quaternion.clone().invert());
+    wings.rotation.x = THREE.MathUtils.clamp(Math.atan2(-v.y, v.z), -0.5, 0.5) + Math.sin(t * 0.31) * 0.05;
+    for (const l of lamps) {
+      const q = (t / 1.6 + 1 - l.at) % 1;
+      l.sprite.material.opacity = o.still ? 0.7 : 0.12 + 0.88 * Math.exp(-q * 9);
+    }
+    key.target.position.copy(pos);
+    key.position.copy(pos).addScaledVector(sun, 0.5);
+
     // VIIRS turns about once every 1.8 s, looking at the Earth for a third of it; shown slower than it flies.
     const whisk = o.kind === "noaa" ? (o.still ? 0.35 : ((t * 0.85) % 1) * 2.5 - 1.1) : 9;
     E.uScan.value = s;
@@ -671,7 +453,7 @@ export function startSatelliteScene(host: HTMLElement, o: SceneOptions): () => v
     E.uWhisk.value = B.uWhisk.value = whisk;
     B.uOn.value = on;
     B.uTime.value = t;
-    v.copy(lens);
+    v.copy(feed);
     craft.localToWorld(v);
     for (let i = 0; i <= FAN; i++) {
       const c = ((i / FAN) * 2 - 1) * swath;
@@ -765,7 +547,7 @@ export function startSatelliteScene(host: HTMLElement, o: SceneOptions): () => v
         seen.add(mat);
         const s = mat as THREE.MeshStandardMaterial;
         if (s.map) seen.add(s.map);
-        if (s.normalMap) seen.add(s.normalMap);
+        if (s.bumpMap) seen.add(s.bumpMap);
       }
     });
     for (const k of ["uBase", "uDetail", "uClouds"] as const) seen.add(E[k].value);

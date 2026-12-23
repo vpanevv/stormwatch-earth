@@ -133,9 +133,10 @@ export function SatelliteScan({ sat, time, target, dayText }: Props) {
           </div>
           <div>{isDay ? "True colour" : "Day/Night Band"}</div>
         </div>
-        <div className="absolute right-4 top-3 text-right md:right-6 md:top-4">
+        {/* A phone has no room for these beside the satellite. */}
+        <div className="absolute right-6 top-4 hidden text-right md:block">
           <div>Alt {close ? 786 : 824} km · 7.4 km/s</div>
-          <div className="hidden md:block">{close ? "Swath 290 km · 10:30" : `Swath 3,040 km · ${isDay ? "13:30" : "01:30"}`} local</div>
+          <div>{close ? "Swath 290 km · 10:30" : `Swath 3,040 km · ${isDay ? "13:30" : "01:30"}`} local</div>
         </div>
         {/* On a phone the frame is too small for these: the status line takes their place. */}
         <div className="absolute bottom-4 left-6 hidden md:block">
