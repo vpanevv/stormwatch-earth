@@ -50,7 +50,7 @@ export function MakerCredit({ className = "" }: { className?: string }) {
   return (
     <div
       ref={footRef}
-      className={`relative flex items-baseline whitespace-nowrap ${ask === "stack" ? "flex-wrap gap-y-2.5" : ""} font-mono text-[11px] uppercase tracking-[0.12em] text-mute sm:text-[12px] sm:tracking-[0.16em] ${className}`}
+      className={`relative flex items-baseline whitespace-nowrap ${ask === "stack" ? "flex-wrap gap-y-2.5" : ""} font-mono text-[10px] uppercase tracking-[0.03em] text-mute sm:text-[12px] sm:tracking-[0.16em] ${className}`}
     >
       <a ref={creditRef} href={MAKER.url} target="_blank" rel="noopener noreferrer" className={`flex-none ${pad} ${LINK}`}>
         Built by {MAKER.handle}

@@ -98,22 +98,22 @@ export function LightningHero({
   if (compact) {
     if (!lead) return hot === null && sat === null ? null : <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-mute">≈ {world} strikes worldwide · last 5 min · estimated</div>;
     return (
-      <button onClick={stormLine ? stormLine.watch : onWatch} className="flex items-center gap-3 text-left">
-        <Bolt className="h-7 w-7 shrink-0 text-accent drop-shadow-[0_0_10px_rgba(255,122,26,0.7)]" />
-        <span>
-          <span className="block font-display text-[34px] font-semibold leading-none text-[#ece8e0] [font-stretch:80%]">
+      <button onClick={stormLine ? stormLine.watch : onWatch} className="block min-w-0 text-left">
+        <span className="flex items-center gap-1.5">
+          <Bolt className="h-6 w-6 shrink-0 text-accent drop-shadow-[0_0_10px_rgba(255,122,26,0.7)]" />
+          <span className="font-display text-[28px] font-semibold leading-none text-[#ece8e0] [font-stretch:80%]">
             <TickingNumber value={lead.value} />
           </span>
-          <span className="mt-1 block font-mono text-[10px] uppercase tracking-[0.14em] text-ink/90">
-            <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 live-dot align-middle" />
-            {lead.unit} · last {lead.windowMin} min · {satLive ? "Americas" : lead.where}
-          </span>
-          {stormLine && (
-            <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-[0.14em] text-mute">
-              Top storm <span className="text-accent">{fmtInt(stormLine.n)}</span> · {short(stormLine.place.split(",")[0], 18)}
-            </span>
-          )}
+          <span className="live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
         </span>
+        <span className="mt-1 block truncate font-mono text-[10px] uppercase tracking-[0.06em] text-ink/90">
+          {lead.unit} in {lead.windowMin} min{satLive ? "" : ` · ${lead.where}`}
+        </span>
+        {stormLine && (
+          <span className="mt-0.5 block truncate font-mono text-[10px] uppercase tracking-[0.06em] text-mute max-sm:[@media(max-height:620px)]:hidden">
+            Top <span className="text-accent">{fmtInt(stormLine.n)}</span> · {short(stormLine.place.split(",")[0], 18)}
+          </span>
+        )}
       </button>
     );
   }

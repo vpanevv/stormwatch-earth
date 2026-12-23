@@ -6,6 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useAppStore } from "@/store/useAppStore";
 import { EARTH_RADIUS_KM, latLonToVec3, vec3ToLatLon } from "@/lib/geo";
 import { selectCoordinates } from "@/lib/actions";
+import { subsolarPoint } from "@/lib/sun";
 
 const MIN_DIST = 1.2;
 const MAX_DIST = 10;
@@ -132,13 +133,13 @@ export function CameraRig({
   }, [camera, size.width, size.height, sidebarOffset, bottomOffset, topOffset, entered, band]);
 
   // Diameter ≈ 72% of the height on wide screens; on phones nearly as big as the band between the header and the
-  // headline's first line (≤ 84% of the width).
+  // headline (≤ 86% of the width).
   const landingDistance = () => {
     const wide = size.width >= 1024;
     const radiusPx = wide
       ? Math.min(0.34 * size.height, 0.2 * size.width)
       : band
-        ? Math.max(60, Math.min(0.42 * size.width, 0.47 * (band.bottom - band.top)))
+        ? Math.max(60, Math.min(0.43 * size.width, 0.48 * (band.bottom - band.top)))
         : 0.34 * size.width;
     // A near sphere's silhouette is a little wider than this pinhole estimate; the + 0.15 pulls back to cover it.
     return THREE.MathUtils.clamp(size.height / 2 / (HALF_FOV_TAN * radiusPx) + 0.15, 3.6, LANDING_MAX_DIST);
@@ -153,7 +154,15 @@ export function CameraRig({
   // Before entry the planet turns slowly in deep space, behind the intro screen.
   useEffect(() => {
     const lon = THREE.MathUtils.clamp((-new Date().getTimezoneOffset() / 60) * 15, -180, 180);
-    const dir = latLonToVec3(18, lon - 25).normalize();
+    let at = lon - 25;
+    if (size.width < 1024) {
+      // By night the viewer's side is a black disc on a phone, so start on the nearest side the sun is lighting. The planet
+      // drifts eastward under the camera: from the evening side it needs a longer run of daylight ahead of it.
+      const sun = subsolarPoint(Date.now()).lon;
+      const off = ((((at - sun) % 360) + 540) % 360) - 180;
+      if (Math.abs(off) > 55) at = sun + (off > 0 ? 15 : -50);
+    }
+    const dir = latLonToVec3(18, at).normalize();
     camera.position.copy(dir.multiplyScalar(landingDistance()));
     camera.lookAt(0, 0, 0);
     poseFromCamera(camera, pose.current);
@@ -264,7 +273,7 @@ export function CameraRig({
       clearTimeout(hold);
       const d = down;
       down = null;
-      if (!d || !d.ok || Math.hypot(e.clientX - d.x, e.clientY - d.y) > PIN_CLICK_SLOP_PX || performance.now() - d.at > PIN_CLICK_MAX_MS) return;
+      if (!d || !d.ok || Math.hypot(e.clientX - d.x, e.clientY - d.y) > (d.mouse ? PIN_CLICK_SLOP_PX : PIN_HOLD_SLOP_PX) || performance.now() - d.at > PIN_CLICK_MAX_MS) return;
       const st = useAppStore.getState();
       if (!st.globeReady) return;
       const p = pick(e);

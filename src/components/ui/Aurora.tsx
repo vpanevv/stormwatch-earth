@@ -99,16 +99,15 @@ export function AuroraHero({ a, now, onWatch, compact = false }: { a: AuroraLive
 
   if (compact) {
     return (
-      <button onClick={() => onWatch(spot)} className="flex items-center gap-3 text-left">
-        <IconAurora className="h-7 w-7 shrink-0 text-aurora drop-shadow-[0_0_10px_rgba(92,242,166,0.7)]" strokeWidth={1.5} />
-        <span>
-          <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-ink/90">
-            <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-aurora live-dot align-middle" />
-            Aurora now · <span className="text-aurora">Kp {kpText(a.kpNow)}</span> · {level.g ?? level.word}
-          </span>
-          <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-[0.14em] text-mute">
-            {reachLine(next.max).replace("Tonight it could reach", "Tonight to")} <span className="text-aurora">→</span>
-          </span>
+      <button onClick={() => onWatch(spot)} className="block min-w-0 text-left">
+        <span className="flex items-center gap-1.5">
+          <IconAurora className="h-6 w-6 shrink-0 text-aurora drop-shadow-[0_0_10px_rgba(92,242,166,0.7)]" strokeWidth={1.5} />
+          <span className="font-display text-[28px] font-semibold leading-none text-[#ece8e0] [font-stretch:80%]">Kp {kpText(a.kpNow)}</span>
+          <span className="live-dot h-1.5 w-1.5 shrink-0 rounded-full bg-aurora" />
+        </span>
+        <span className="mt-1 block truncate font-mono text-[10px] uppercase tracking-[0.06em] text-ink/90">Aurora now · {level.g ?? level.word}</span>
+        <span className="mt-0.5 block truncate font-mono text-[10px] uppercase tracking-[0.06em] text-mute max-sm:[@media(max-height:620px)]:hidden">
+          {reachLine(next.max).replace("Tonight it could reach", "To").replace("Tonight it stays", "Stays")}
         </span>
       </button>
     );

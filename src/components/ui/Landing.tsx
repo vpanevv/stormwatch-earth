@@ -134,12 +134,14 @@ function LandingView() {
     const phone = window.matchMedia("(max-width: 1023px)");
     const measure = () => {
       if (!phone.matches) return useAppStore.getState().setLandingBand(null);
-      const top = Math.round(header.getBoundingClientRect().bottom + 6);
-      // The planet may sink behind the headline's first two lines (it has a shadow to stay readable): a bigger globe on
-      // short phone screens, where the gap between header and copy alone leaves only a marble.
+      const top = Math.round(header.getBoundingClientRect().bottom + 4);
+      const copy = hero.getBoundingClientRect().top - 4;
+      // Where the gap between header and copy is too short for a big globe, it may sink behind the headline (which has a
+      // shadow to stay readable), but only as far as it needs to (behind all of it on the shortest screens).
       const h1 = hero.querySelector("h1")?.getBoundingClientRect();
-      const sink = h1 ? Math.min(110, h1.height * 0.72) : 0;
-      const bottom = Math.round(hero.getBoundingClientRect().top - 6 + sink);
+      const wanted = 0.8 * window.innerWidth;
+      const sink = h1 ? Math.max(0, Math.min(wanted - (copy - top), 110, h1.height * (window.innerHeight < 620 ? 1 : 0.72))) : 0;
+      const bottom = Math.round(copy + sink);
       useAppStore.getState().setLandingBand({ top, bottom: Math.max(top + 80, bottom) });
     };
     measure();
@@ -223,7 +225,7 @@ function LandingView() {
       <Bezel />
 
       {/* top bar */}
-      <header ref={headerRef} className="pointer-events-auto absolute inset-x-6 top-5 flex items-start justify-between lg:inset-x-12 lg:top-7">
+      <header ref={headerRef} className="pointer-events-auto absolute inset-x-6 top-4 flex items-start sm:top-5 justify-between lg:inset-x-12 lg:top-7">
         <div>
           <Brand>
             <Divider />
@@ -242,7 +244,7 @@ function LandingView() {
               </a>
             </span>
           </Brand>
-          <InstagramFollow className="mt-2.5 sm:mt-3" />
+          <InstagramFollow className="mt-1.5 sm:mt-3" />
         </div>
         <div className="hidden font-mono text-[13px] tracking-[0.1em] text-mute sm:block">
           {d.toISOString().slice(0, 10)} <span className="text-ink">{d.toISOString().slice(11, 19)}</span> UTC
@@ -259,15 +261,15 @@ function LandingView() {
 
       {/* hero column: below the header (which holds the Instagram line); on short desktop screens the date kicker
           gives way so the whole column still fits */}
-      <section ref={heroRef} className="pointer-events-auto absolute inset-x-6 bottom-6 lg:bottom-auto lg:left-12 lg:right-auto lg:top-[max(13vh,152px)] lg:w-[min(780px,52vw)] [@media(min-width:1024px)_and_(max-height:800px)]:lg:top-[140px]">
+      <section ref={heroRef} className="pointer-events-auto absolute inset-x-6 bottom-5 sm:bottom-6 lg:bottom-auto lg:left-12 lg:right-auto lg:top-[max(13vh,152px)] lg:w-[min(780px,52vw)] [@media(min-width:1024px)_and_(max-height:800px)]:lg:top-[140px]">
         <div className="hidden items-center gap-4 font-mono text-[12px] tracking-[0.16em] text-mute sm:flex [@media(min-width:1024px)_and_(max-height:800px)]:hidden">
           <span className="h-px w-8 bg-white/25" />
           <span className="whitespace-pre">{kicker}</span>
         </div>
 
-        <h1 className="font-display text-[clamp(34px,min(8.4vw,11.5vh),120px)] sm:mt-6 font-semibold leading-[0.9] tracking-[-0.01em] text-[#ece8e0] [font-stretch:78%] [text-shadow:0_2px_22px_rgba(2,3,6,0.95),0_0_6px_rgba(2,3,6,0.8)] lg:[text-shadow:none] lg:mt-[3.4vh] [@media(min-width:1024px)_and_(max-height:800px)]:mt-0">
+        <h1 className="font-display text-[clamp(29px,9.4vw,44px)] sm:text-[clamp(34px,min(8.4vw,11.5vh),120px)] sm:mt-6 font-semibold leading-[0.9] tracking-[-0.01em] text-[#ece8e0] [font-stretch:78%] [text-shadow:0_2px_22px_rgba(2,3,6,0.95),0_0_6px_rgba(2,3,6,0.8)] lg:[text-shadow:none] lg:mt-[3.4vh] [@media(min-width:1024px)_and_(max-height:800px)]:mt-0">
           {lines.map((line, i) => (
-            <span key={i} className="block overflow-hidden pb-[0.06em]">
+            <span key={i} className={`block overflow-hidden pb-[0.06em] ${i > 0 ? "max-sm:mr-[0.2em] max-sm:inline-block max-sm:align-top" : ""}`}>
               <motion.span
                 className="block"
                 initial={{ y: "108%" }}
@@ -294,10 +296,13 @@ function LandingView() {
           initial={{ opacity: 0, y: 10 }}
           animate={shown ? { opacity: 1, y: 0 } : undefined}
           transition={{ delay: 0.7, duration: 0.7 }}
-          className="relative mt-5 sm:mt-8 lg:mt-[5vh]"
+          className="relative mt-3 sm:mt-8 lg:mt-[5vh]"
         >
-          <div className="font-mono text-[12px] tracking-[0.16em] text-mute">01 / PLACE</div>
-          <div className="mt-3 flex items-center gap-3 border-b border-white/20 pb-3 focus-within:border-accent/70">
+          <div className="flex items-center justify-between font-mono text-[12px] tracking-[0.16em] text-mute">
+            <span>01 / PLACE</span>
+            <span className="text-[10px] tracking-[0.12em] text-ink/80 sm:hidden">DRAG OR TAP THE GLOBE ↑</span>
+          </div>
+          <div className="mt-2 sm:mt-3 flex items-center gap-3 border-b border-white/20 pb-2 sm:pb-3 focus-within:border-accent/70">
             <IconSearch width={20} height={20} className="shrink-0 text-mute" />
             <input
               ref={inputRef}
@@ -372,7 +377,7 @@ function LandingView() {
             )}
           </AnimatePresence>
           {(search.note || locNote) && <div className="mt-2 font-mono text-[11px] text-amber-300/90">{search.note ?? locNote}</div>}
-          <CitySpaceButton className="mt-4 lg:mt-[2.4vh] [@media(min-width:1024px)_and_(max-height:800px)]:lg:mt-3" />
+          <CitySpaceButton className="mt-3 sm:mt-4 lg:mt-[2.4vh] [@media(min-width:1024px)_and_(max-height:800px)]:lg:mt-3" />
         </motion.div>
 
         {/* phones: the live lightning count, under the search */}
@@ -380,7 +385,7 @@ function LandingView() {
           initial={{ opacity: 0, y: 10 }}
           animate={shown ? { opacity: 1, y: 0 } : undefined}
           transition={{ delay: 0.76, duration: 0.7 }}
-          className="mt-4 flex flex-col gap-3 lg:hidden"
+          className="mt-3.5 grid grid-cols-2 gap-3 sm:gap-4 lg:hidden"
         >
           <LightningHero compact hot={hot} sat={sat} now={now} onWatch={() => storm && go(storm.place)} onWatchSat={watchSat} />
           <AuroraHero compact a={aurora} now={now} onWatch={go} />
@@ -390,15 +395,16 @@ function LandingView() {
           initial={{ opacity: 0, y: 10 }}
           animate={shown ? { opacity: 1, y: 0 } : undefined}
           transition={{ delay: 0.82, duration: 0.7 }}
-          className="mt-5 sm:mt-7 lg:mt-[3.6vh]"
+          className="mt-3.5 sm:mt-7 lg:mt-[3.6vh]"
         >
-          <div className="flex items-center justify-between gap-4 font-mono text-[12px] tracking-[0.16em] text-mute">
+          <div className="hidden items-center justify-between gap-4 sm:flex font-mono text-[12px] tracking-[0.16em] text-mute">
             <span>02 / OR TRY</span>
             <span className="hidden items-center gap-2 sm:flex">
               <IconCrosshair width={13} height={13} /> OR CLICK THE GLOBE TO DROP A PIN
             </span>
           </div>
-          <div className="mt-2.5 flex flex-wrap gap-2 sm:mt-3">
+          {/* on phones one row that swipes sideways, so the planet above keeps its room */}
+          <div className="flex flex-wrap gap-2 max-sm:-mx-6 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-6 max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden max-sm:[&>button]:shrink-0 max-sm:[&>button]:py-2.5 sm:mt-3">
             {(resume ? [resume, ...TRY.filter((p) => p.name !== resume.name && !(p.lat === resume.lat && p.lon === resume.lon))] : TRY).map((p, i) => (
               <button
                 key={p.id}
@@ -422,7 +428,7 @@ function LandingView() {
               Surprise me
             </button>
           </div>
-          <MakerCredit className="mt-4 sm:mt-5 lg:mt-[2.6vh] [@media(min-width:1024px)_and_(max-height:800px)]:lg:mt-2" />
+          <MakerCredit className="mt-3 sm:mt-5 lg:mt-[2.6vh] [@media(min-width:1024px)_and_(max-height:800px)]:lg:mt-2" />
           <div className="mt-2 hidden font-mono text-[11px] uppercase tracking-[0.16em] text-faint lg:block [@media(max-height:960px)]:!hidden">
             Live data · Open-Meteo · RainViewer · NASA GIBS · OpenStreetMap
           </div>

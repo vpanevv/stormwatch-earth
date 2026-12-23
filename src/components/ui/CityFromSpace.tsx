@@ -52,12 +52,15 @@ export function CitySpaceButton({ className = "" }: { className?: string }) {
     <button
       onClick={() => open(true)}
       aria-haspopup="dialog"
-      className={`group flex w-full items-center gap-3 border border-accent/50 bg-accent/[0.08] px-4 py-3 text-left transition-colors hover:bg-accent/[0.16] ${className}`}
+      className={`group flex w-full items-center gap-3 border border-accent/50 bg-accent/[0.08] px-3.5 py-2 max-sm:min-h-11 text-left sm:px-4 sm:py-3 transition-colors hover:bg-accent/[0.16] ${className}`}
     >
       <IconNightPhoto width={22} height={22} className="shrink-0 text-accent" />
       <span className="min-w-0 flex-1">
-        <span className="block font-mono text-[12px] uppercase tracking-[0.14em] text-ink sm:text-[13px]">See your city from space last night</span>
-        <span className="mt-0.5 block font-mono text-[9.5px] uppercase tracking-[0.14em] text-mute">Real NASA satellite photo · any city</span>
+        <span className="block font-mono text-[11px] uppercase tracking-[0.06em] text-ink sm:text-[13px] sm:tracking-[0.14em]">
+          <span className="hidden sm:inline">See your</span>
+          <span className="sm:hidden">Your</span> city from space last night
+        </span>
+        <span className="mt-0.5 block truncate max-sm:[@media(max-height:700px)]:hidden font-mono text-[9.5px] uppercase tracking-[0.04em] text-mute sm:tracking-[0.14em]">Real NASA satellite photo · any city</span>
       </span>
       <span aria-hidden className="font-mono text-[14px] text-accent transition-transform group-hover:translate-x-0.5">
         →
