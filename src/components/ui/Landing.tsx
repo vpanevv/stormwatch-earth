@@ -259,15 +259,15 @@ function LandingView() {
         </div>
       </div>
 
-      {/* hero column: below the header (which holds the Instagram line); on short desktop screens the date kicker
-          gives way so the whole column still fits */}
-      <section ref={heroRef} className="pointer-events-auto absolute inset-x-6 bottom-5 sm:bottom-6 lg:bottom-auto lg:left-12 lg:right-auto lg:top-[max(13vh,152px)] lg:w-[min(780px,52vw)] [@media(min-width:1024px)_and_(max-height:800px)]:lg:top-[140px]">
-        <div className="hidden items-center gap-4 font-mono text-[12px] tracking-[0.16em] text-mute sm:flex [@media(min-width:1024px)_and_(max-height:800px)]:hidden">
+      {/* hero column: below the header (which holds the Instagram line); on desktop screens up to 1000px
+          tall the date kicker gives way, and under 680px the intro line too, so the whole column still fits */}
+      <section ref={heroRef} className="pointer-events-auto absolute inset-x-6 bottom-5 sm:bottom-6 lg:bottom-auto lg:left-12 lg:right-auto lg:top-[max(13vh,152px)] lg:w-[min(780px,52vw)] [@media(min-width:1024px)_and_(max-height:1000px)]:lg:top-[140px] [@media(min-width:1024px)_and_(max-height:800px)]:lg:top-[133px]">
+        <div className="hidden items-center gap-4 font-mono text-[12px] tracking-[0.16em] text-mute sm:flex [@media(min-width:1024px)_and_(max-height:1000px)]:hidden">
           <span className="h-px w-8 bg-white/25" />
           <span className="whitespace-pre">{kicker}</span>
         </div>
 
-        <h1 className="font-display text-[clamp(29px,9.4vw,44px)] sm:text-[clamp(34px,min(8.4vw,11.5vh),120px)] sm:mt-6 font-semibold leading-[0.9] tracking-[-0.01em] text-[#ece8e0] [font-stretch:78%] [text-shadow:0_2px_22px_rgba(2,3,6,0.95),0_0_6px_rgba(2,3,6,0.8)] lg:[text-shadow:none] lg:mt-[3.4vh] [@media(min-width:1024px)_and_(max-height:800px)]:mt-0">
+        <h1 className="font-display text-[clamp(29px,9.4vw,44px)] sm:text-[clamp(34px,min(8.4vw,11.5vh),120px)] lg:text-[clamp(34px,min(8.4vw,10.6vh),120px)] [@media(min-width:1024px)_and_(max-height:800px)]:text-[clamp(34px,min(8.4vw,9.4vh),120px)] sm:mt-6 font-semibold leading-[0.9] tracking-[-0.01em] text-[#ece8e0] [font-stretch:78%] [text-shadow:0_2px_22px_rgba(2,3,6,0.95),0_0_6px_rgba(2,3,6,0.8)] lg:[text-shadow:none] lg:mt-[3.4vh] [@media(min-width:1024px)_and_(max-height:1000px)]:mt-0">
           {lines.map((line, i) => (
             <span key={i} className={`block overflow-hidden pb-[0.06em] ${i > 0 ? "max-sm:mr-[0.2em] max-sm:inline-block max-sm:align-top" : ""}`}>
               <motion.span
@@ -286,7 +286,7 @@ function LandingView() {
           initial={{ opacity: 0, y: 10 }}
           animate={shown ? { opacity: 1, y: 0 } : undefined}
           transition={{ delay: 0.55, duration: 0.7 }}
-          className="mt-3 hidden max-w-[620px] font-display text-[14px] [@media(min-height:820px)]:block lg:block leading-snug sm:mt-5 sm:text-[17px] sm:leading-relaxed text-[#a4acb6] lg:mt-[3vh] lg:text-[clamp(16px,2.4vh,21px)]"
+          className="mt-3 hidden max-w-[620px] font-display text-[14px] [@media(min-height:820px)]:block lg:block leading-snug sm:mt-5 sm:text-[17px] sm:leading-relaxed text-[#a4acb6] lg:mt-[2.4vh] lg:text-[clamp(16px,2.4vh,21px)] [@media(min-width:1024px)_and_(max-height:680px)]:hidden"
         >
           Enter any place on Earth. See its clouds, radar, snow and lightning on a live planet, and the forecast for the
           next&nbsp;7&nbsp;days.
@@ -296,7 +296,7 @@ function LandingView() {
           initial={{ opacity: 0, y: 10 }}
           animate={shown ? { opacity: 1, y: 0 } : undefined}
           transition={{ delay: 0.7, duration: 0.7 }}
-          className="relative mt-3 sm:mt-8 lg:mt-[5vh]"
+          className="relative mt-3 sm:mt-8 lg:mt-[3.6vh]"
         >
           <div className="flex items-center justify-between font-mono text-[12px] tracking-[0.16em] text-mute">
             <span>01 / PLACE</span>
@@ -377,7 +377,7 @@ function LandingView() {
             )}
           </AnimatePresence>
           {(search.note || locNote) && <div className="mt-2 font-mono text-[11px] text-amber-300/90">{search.note ?? locNote}</div>}
-          <CitySpaceButton className="mt-3 sm:mt-4 lg:mt-[2.4vh] [@media(min-width:1024px)_and_(max-height:800px)]:lg:mt-3" />
+          <CitySpaceButton className="mt-3 sm:mt-4 lg:mt-[2.4vh] [@media(min-width:1024px)_and_(max-height:1000px)]:lg:mt-3" />
         </motion.div>
 
         {/* phones: the live lightning count, under the search */}
@@ -395,7 +395,7 @@ function LandingView() {
           initial={{ opacity: 0, y: 10 }}
           animate={shown ? { opacity: 1, y: 0 } : undefined}
           transition={{ delay: 0.82, duration: 0.7 }}
-          className="mt-3.5 sm:mt-7 lg:mt-[3.6vh]"
+          className="mt-3.5 sm:mt-7 lg:mt-[2.8vh]"
         >
           <div className="hidden items-center justify-between gap-4 sm:flex font-mono text-[12px] tracking-[0.16em] text-mute">
             <span>02 / OR TRY</span>
@@ -403,13 +403,14 @@ function LandingView() {
               <IconCrosshair width={13} height={13} /> OR CLICK THE GLOBE TO DROP A PIN
             </span>
           </div>
+          {/* one row on desktop: with "↺ last place" in front, the last picks give way (two below 1280px) */}
           {/* on phones one row that swipes sideways, so the planet above keeps its room */}
           <div className="flex flex-wrap gap-2 max-sm:-mx-6 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-6 max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden max-sm:[&>button]:shrink-0 max-sm:[&>button]:py-2.5 sm:mt-3">
             {(resume ? [resume, ...TRY.filter((p) => p.name !== resume.name && !(p.lat === resume.lat && p.lon === resume.lon))] : TRY).map((p, i) => (
               <button
                 key={p.id}
                 onClick={() => (resume && i === 0 ? enter() : go(p))}
-                className="border border-white/20 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink transition-colors hover:border-white/50 sm:px-3.5 sm:py-2.5 sm:text-[12px] sm:tracking-[0.16em]"
+                className={`${resume && i === 0 ? "lg:max-w-[190px] lg:max-xl:max-w-[150px] lg:truncate" : resume && i === 3 ? "lg:hidden" : resume && i === 2 ? "lg:max-xl:hidden" : ""} border border-white/20 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-ink transition-colors hover:border-white/50 sm:px-3.5 sm:py-2.5 sm:text-[12px] sm:tracking-[0.16em] [@media(min-width:1024px)_and_(max-width:1399px)]:px-2.5 [@media(min-width:1024px)_and_(max-width:1399px)]:text-[11px] [@media(min-width:1024px)_and_(max-width:1399px)]:tracking-[0.12em]`}
               >
                 {resume && i === 0 ? `↺ ${p.name}` : p.name}
               </button>
@@ -417,26 +418,26 @@ function LandingView() {
             <button
               onClick={() => go(bestSpot(aurora, Date.now()))}
               title="Fly to the best place to watch the northern lights right now"
-              className="border border-aurora/50 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-aurora transition-colors hover:bg-aurora/10 sm:px-3.5 sm:py-2.5 sm:text-[12px] sm:tracking-[0.16em]"
+              className="border border-aurora/50 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-aurora transition-colors hover:bg-aurora/10 sm:px-3.5 sm:py-2.5 sm:text-[12px] sm:tracking-[0.16em] [@media(min-width:1024px)_and_(max-width:1399px)]:px-2.5 [@media(min-width:1024px)_and_(max-width:1399px)]:text-[11px] [@media(min-width:1024px)_and_(max-width:1399px)]:tracking-[0.12em]"
             >
               ✦ Northern lights
             </button>
             <button
               onClick={surprise}
-              className="border border-accent/50 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-accent transition-colors hover:bg-accent/10 sm:px-3.5 sm:py-2.5 sm:text-[12px] sm:tracking-[0.16em]"
+              className="border border-accent/50 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-accent transition-colors hover:bg-accent/10 sm:px-3.5 sm:py-2.5 sm:text-[12px] sm:tracking-[0.16em] [@media(min-width:1024px)_and_(max-width:1399px)]:px-2.5 [@media(min-width:1024px)_and_(max-width:1399px)]:text-[11px] [@media(min-width:1024px)_and_(max-width:1399px)]:tracking-[0.12em]"
             >
               Surprise me
             </button>
           </div>
-          <MakerCredit className="mt-3 sm:mt-5 lg:mt-[2.6vh] [@media(min-width:1024px)_and_(max-height:800px)]:lg:mt-2" />
-          <div className="mt-2 hidden font-mono text-[11px] uppercase tracking-[0.16em] text-faint lg:block [@media(max-height:960px)]:!hidden">
+          <MakerCredit className="mt-3 sm:mt-5 lg:mt-[2.6vh] [@media(min-width:1024px)_and_(max-height:1000px)]:lg:mt-2.5" />
+          <div className="mt-2 hidden font-mono text-[11px] uppercase tracking-[0.16em] text-faint lg:block [@media(max-height:1100px)]:!hidden">
             Live data · Open-Meteo · RainViewer · NASA GIBS · OpenStreetMap
           </div>
         </motion.div>
       </section>
 
       {/* corner readouts */}
-      <footer className="absolute inset-x-6 bottom-5 hidden items-end justify-between font-mono text-[11px] tracking-[0.14em] lg:inset-x-12 lg:bottom-7 lg:flex lg:text-[12px] [@media(max-height:920px)]:!hidden">
+      <footer className="absolute inset-x-6 bottom-5 hidden items-end justify-between font-mono text-[11px] tracking-[0.14em] lg:inset-x-12 lg:bottom-7 lg:flex lg:text-[12px] [@media(max-height:1000px)]:!hidden">
         <div className="leading-relaxed">
           {globeReady ? (
             <>
